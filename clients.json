@@ -242,7 +242,7 @@
         ]
       },
       "tiendanube": {
-        "enabled": false,
+        "enabled": true,
         "slug": "fur"
       }
     }
