@@ -129,7 +129,18 @@
           {
             "id": "act_1606509943733760",
             "label": "Jufré House",
-            "mode": "leads"
+            "mode": "leads",
+            "leadTypes": [
+              [
+                "offsite_conversion.fb_pixel_contact",
+                "omni_contact",
+                "contact"
+              ],
+              [
+                "onsite_conversion.lead_grouped",
+                "leadgen.other"
+              ]
+            ]
           }
         ]
       },
