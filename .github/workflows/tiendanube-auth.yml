@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Canjear código y guardar token
         env:
-          CSEC: ${{ secrets.TIENDANUBE_CLIENT_SECRET }}
+          CSEC: ${{ secrets.TIENDANUBE_CLIENT_SECRET || secrets.TIENDANUBE_CLIENT }}
           CODE_IN: ${{ inputs.code }}
           SLUG: ${{ inputs.slug }}
         run: |
