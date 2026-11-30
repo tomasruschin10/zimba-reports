@@ -231,6 +231,7 @@
     "slug": "fur",
     "name": "Fur",
     "usdRate": 1350,
+    "passwordEnv": "REPORTE_PASS_FUR",
     "sources": {
       "meta": {
         "accounts": [

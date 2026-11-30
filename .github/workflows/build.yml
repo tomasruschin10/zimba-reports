@@ -36,6 +36,7 @@ jobs:
           AGENCIA_PASSWORD: ${{ secrets.AGENCIA_PASSWORD }}
           TIENDANUBE_TOKEN_BACAN: ${{ secrets.TIENDANUBE_TOKEN_BACAN }}
           TIENDANUBE_TOKEN_CHILLOUT: ${{ secrets.TIENDANUBE_TOKEN_CHILLOUT }}
+          REPORTE_PASS_FUR: ${{ secrets.REPORTE_PASS_FUR }}
         run: npm run build
       - name: Deploy a gh-pages
         uses: peaceiris/actions-gh-pages@v4

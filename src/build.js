@@ -38,11 +38,25 @@ const PREV_BASE = process.env.REPORTS_BASE_URL || "https://reportes.zimba.com.ar
 async function loadPrev(slug) {
   try {
     const res = await fetch(`${PREV_BASE}${slug}.json?t=${Date.now()}`, { signal: AbortSignal.timeout(20000) });
+    if (res.ok) return await res.json();
+  } catch {}
+  // Reportes con contraseña: el anterior está publicado encriptado.
+  const pass = clientPass(slug);
+  if (!pass) return null;
+  try {
+    const res = await fetch(`${PREV_BASE}${slug}.enc.json?t=${Date.now()}`, { signal: AbortSignal.timeout(20000) });
     if (!res.ok) return null;
-    return await res.json();
+    return await decryptJSON(await res.json(), pass);
   } catch {
     return null;
   }
+}
+
+// Contraseña del reporte de un cliente (clients.json → passwordEnv, valor en un secret).
+let CLIENTS_BY_SLUG = {};
+function clientPass(slug) {
+  const env = CLIENTS_BY_SLUG[slug]?.passwordEnv;
+  return env ? process.env[env] || null : null;
 }
 
 async function buildClient(client) {
@@ -321,8 +335,19 @@ async function encryptJSON(obj, password) {
   return { salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)) };
 }
 
+async function decryptJSON(enc, password) {
+  const b = (s) => new Uint8Array(Buffer.from(s, "base64"));
+  const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: b(enc.salt), iterations: 100000, hash: "SHA-256" },
+    km, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b(enc.iv) }, key, b(enc.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
 async function main() {
   const clients = JSON.parse(await readFile(join(ROOT, "clients.json"), "utf8"));
+  CLIENTS_BY_SLUG = Object.fromEntries(clients.map((c) => [c.slug, c]));
   await mkdir(join(OUT, "data"), { recursive: true });
 
   const built = [];
@@ -332,7 +357,14 @@ async function main() {
     try {
       const report = await buildClient(client);
       if (!report) continue;
-      await writeFile(join(OUT, "data", `${client.slug}.json`), JSON.stringify(report), "utf8");
+      if (client.passwordEnv) {
+        // Reporte privado: solo se publica encriptado con la contraseña del cliente.
+        const pass = process.env[client.passwordEnv];
+        if (!pass) { console.error(`  ✗ ${client.slug}: falta el secret ${client.passwordEnv}, no se publica`); continue; }
+        await writeFile(join(OUT, "data", `${client.slug}.enc.json`), JSON.stringify(await encryptJSON(report, pass)), "utf8");
+      } else {
+        await writeFile(join(OUT, "data", `${client.slug}.json`), JSON.stringify(report), "utf8");
+      }
       await copyFile(join(ROOT, "src", "dashboard.html"), join(OUT, `${client.slug}.html`));
       built.push({ slug: client.slug, name: client.name });
       agency.push({ slug: client.slug, name: client.name, objetivoMensual: client.objetivoMensual || 0, daily: agencyDaily(report) });

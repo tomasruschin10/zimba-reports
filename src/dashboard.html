@@ -825,21 +825,60 @@ function monitoreoHTML(){
 }
 fetch(`./data/alertas/${slug}.json?t=${Date.now()}`).then(r=>r.ok?r.json():null).then(a=>{ALERTAS=a;if(DATA)render();}).catch(()=>{});
 
-fetch(`./data/${slug}.json`)
-  .then(r=>{if(!r.ok)throw new Error();return r.json();})
-  .then(d=>{
+function arrancar(d){
     DATA=d;
     // rate por defecto del cliente (clients.json → usdRate). Si el navegador ya
     // guardó uno para este cliente, ese pisa al default.
-    const guardado=Number(localStorage.getItem("zimba_usd_"+slug));
+    let guardado=0;try{guardado=Number(localStorage.getItem("zimba_usd_"+slug));}catch(e){}
     usdRate=guardado>0?guardado:(Number(DATA.usdRate)>0?Number(DATA.usdRate):1000);
     if(DATA.defaultCurrency==="USD")currency="USD"; // clientes que reportan en dólares (ej. Terres)
     // Con una sola cuenta (ej. Jufre, solo leads) o sin cuentas de venta, "Todas"
     // quedaría vacío: arrancamos directo en la primera cuenta.
     if(DATA.accounts.length===1)account=DATA.accounts[0];
     render();
-  })
-  .catch(()=>{document.getElementById("app").innerHTML='<div class="empty">Este reporte todavía no tiene datos.</div>';});
+}
+// Reportes privados: data/<slug>.enc.json, encriptado con la contraseña del cliente.
+async function descifrar(enc,password){
+  const b64=(s)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
+  const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(enc.salt),iterations:100000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["decrypt"]);
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},key,b64(enc.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+let ENC=null;
+const PASS_KEY="zimba_pass_"+slug;
+function pedirClave(msg){
+  document.getElementById("app").innerHTML=`<div style="max-width:360px;margin:12vh auto;text-align:center">
+    <h1 style="justify-content:center">Reporte privado</h1>
+    <p style="color:var(--muted);margin:8px 0 20px">Ingresá la contraseña para ver el reporte.</p>
+    <form onsubmit="event.preventDefault();entrar(this.pw.value,this.rec.checked)">
+      <input name="pw" type="password" autocomplete="current-password" autofocus placeholder="Contraseña"
+        style="width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:10px;font:inherit;background:var(--surface);color:var(--ink)">
+      <label style="display:flex;gap:8px;align-items:center;justify-content:center;margin:12px 0;color:var(--muted);font-size:14px"><input name="rec" type="checkbox" checked> Recordar en este dispositivo</label>
+      <button style="width:100%;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer">Entrar</button>
+      <div style="color:var(--neg);margin-top:12px;min-height:20px;font-size:14px">${msg||""}</div>
+    </form></div>`;
+}
+async function entrar(pw,recordar){
+  try{
+    const d=await descifrar(ENC,pw);
+    try{if(recordar)localStorage.setItem(PASS_KEY,pw);else localStorage.removeItem(PASS_KEY);}catch(e){}
+    arrancar(d);
+  }catch(e){pedirClave("Contraseña incorrecta.");}
+}
+async function cargar(){
+  try{
+    const r=await fetch(`./data/${slug}.json?t=${Date.now()}`);
+    if(r.ok)return arrancar(await r.json());
+    const e=await fetch(`./data/${slug}.enc.json?t=${Date.now()}`);
+    if(!e.ok)throw new Error();
+    ENC=await e.json();
+    let guardada=null;try{guardada=localStorage.getItem(PASS_KEY);}catch(x){}
+    if(guardada){try{return arrancar(await descifrar(ENC,guardada));}catch(x){try{localStorage.removeItem(PASS_KEY);}catch(y){}}}
+    pedirClave();
+  }catch(e){document.getElementById("app").innerHTML='<div class="empty">Este reporte todavía no tiene datos.</div>';}
+}
+cargar();
 </script>
 </body>
 </html>
