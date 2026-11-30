@@ -209,6 +209,11 @@ export async function fetchMetaCampaignDaily({ adAccountId, leadTypes }, since, 
     fields: "campaign_name,spend,impressions,clicks,actions,action_values",
     limit: "500",
   }, { token, version, adAccountId });
+  if (process.env.DEBUG_ACTIONS && String(adAccountId).includes(process.env.DEBUG_ACTIONS)) {
+    const tipos = {};
+    for (const r of rows) for (const a of r.actions || []) tipos[a.action_type] = (tipos[a.action_type] || 0) + Number(a.value);
+    console.log("  [debug actions]", JSON.stringify(tipos));
+  }
   return rows.map((r) => ({
     date: r.date_start, campaign_name: r.campaign_name,
     spend: Number(r.spend) || 0, impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0,
