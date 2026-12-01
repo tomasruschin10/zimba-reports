@@ -133,6 +133,7 @@
             "leadTypes": [
               [
                 "offsite_conversion.fb_pixel_contact",
+                "offsite_conversion.fb_pixel_custom",
                 "contact_total",
                 "contact_website",
                 "onsite_web_contact",
