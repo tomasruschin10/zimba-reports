@@ -201,12 +201,13 @@
         "tomasruschin@gmail.com"
       ],
       "moneda": "USD",
-      "presupuestoDiario": 70,
+      "presupuestoDiario": 117,
+      "presupuestoMensual": 3720,
       "contarMensajes": true,
-      "leadsObjetivoDia": 8,
-      "leadsMinDia": 6,
-      "cplObjetivo": 6.5,
-      "cplMax": 8.5,
+      "leadsObjetivoDia": 17,
+      "leadsMinDia": 12,
+      "cplObjetivo": 6.8,
+      "cplMax": 9,
       "frecuencia": "cuentas cada 15 min; leads y CPL a las 9 hs (dia anterior)",
       "leadsBigQuery": {
         "table": "terres8.proveedores.zimba_lead_forms",
