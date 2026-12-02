@@ -37,11 +37,36 @@ jobs:
           TIENDANUBE_TOKEN_BACAN: ${{ secrets.TIENDANUBE_TOKEN_BACAN }}
           TIENDANUBE_TOKEN_CHILLOUT: ${{ secrets.TIENDANUBE_TOKEN_CHILLOUT }}
           REPORTE_PASS_FUR: ${{ secrets.REPORTE_PASS_FUR }}
+          REPORTE_PASS_CHILLOUT: ${{ secrets.REPORTE_PASS_CHILLOUT }}
+          REPORTE_PASS_CHILLOUT_URUGUAY: ${{ secrets.REPORTE_PASS_CHILLOUT_URUGUAY }}
+          REPORTE_PASS_BACAN: ${{ secrets.REPORTE_PASS_BACAN }}
+          REPORTE_PASS_MANTRA: ${{ secrets.REPORTE_PASS_MANTRA }}
+          REPORTE_PASS_JUFRE: ${{ secrets.REPORTE_PASS_JUFRE }}
+          REPORTE_PASS_TERRES: ${{ secrets.REPORTE_PASS_TERRES }}
+          REPORTE_PASS_PREDIAL: ${{ secrets.REPORTE_PASS_PREDIAL }}
         run: npm run build
+      - name: Sumar lo ya publicado (landings, alertas) y sacar datos sin cifrar
+        run: |
+          # Se publica sin historial (force_orphan), así no quedan versiones viejas
+          # de los datos sin cifrar en la rama gh-pages. Para no perder lo que
+          # publican otros workflows (landings, data/alertas), se copia lo actual
+          # sin pisar lo recién generado.
+          git fetch -q origin +refs/heads/gh-pages:refs/remotes/origin/gh-pages || true
+          rm -rf /tmp/prev && mkdir -p /tmp/prev
+          if git rev-parse -q --verify origin/gh-pages >/dev/null; then
+            git archive origin/gh-pages | tar -x -C /tmp/prev
+            cp -rn /tmp/prev/. public/
+          fi
+          rm -f public/data/_diag.json
+          # Clientes publicados cifrados en este build: se borra su .json plano viejo.
+          if [ -f public/.cifrados ]; then
+            while read -r s; do [ -n "$s" ] && rm -f "public/data/$s.json"; done < public/.cifrados
+            rm -f public/.cifrados
+          fi
       - name: Deploy a gh-pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./public
-          keep_files: true   # no borrar data/alertas/ (lo publica el workflow de alertas)
+          force_orphan: true
           cname: reportes.zimba.com.ar

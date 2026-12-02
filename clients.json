@@ -1,6 +1,7 @@
 [
   {
     "slug": "chillout",
+    "passwordEnv": "REPORTE_PASS_CHILLOUT",
     "name": "Chill Out",
     "objetivoMensual": 20000000,
     "usdRate": 1350,
@@ -48,6 +49,7 @@
   },
   {
     "slug": "chillout-uruguay",
+    "passwordEnv": "REPORTE_PASS_CHILLOUT_URUGUAY",
     "name": "Chill Out Uruguay",
     "objetivoMensual": 10000,
     "usdRate": 1,
@@ -71,6 +73,7 @@
   },
   {
     "slug": "bacan",
+    "passwordEnv": "REPORTE_PASS_BACAN",
     "name": "Bacan by Mantra",
     "objetivoMensual": 8000000,
     "usdRate": 1350,
@@ -101,6 +104,7 @@
   },
   {
     "slug": "mantra",
+    "passwordEnv": "REPORTE_PASS_MANTRA",
     "name": "Mantra Beauty",
     "usdRate": 1350,
     "sources": {
@@ -121,6 +125,7 @@
   },
   {
     "slug": "jufre",
+    "passwordEnv": "REPORTE_PASS_JUFRE",
     "name": "Jufré House 302",
     "usdRate": 1350,
     "sources": {
@@ -158,6 +163,7 @@
   },
   {
     "slug": "terres",
+    "passwordEnv": "REPORTE_PASS_TERRES",
     "name": "Terres",
     "usdRate": 1500,
     "sources": {
@@ -221,6 +227,7 @@
   },
   {
     "slug": "predial",
+    "passwordEnv": "REPORTE_PASS_PREDIAL",
     "name": "Predial",
     "usdRate": 1500,
     "desde": "2026-01-01",

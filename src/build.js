@@ -351,6 +351,7 @@ async function main() {
   await mkdir(join(OUT, "data"), { recursive: true });
 
   const built = [];
+  const cifrados = [];
   const agency = [];
   for (const client of clients) {
     console.log(`\n${client.name} (${client.slug})`);
@@ -360,8 +361,15 @@ async function main() {
       if (client.passwordEnv) {
         // Reporte privado: solo se publica encriptado con la contraseña del cliente.
         const pass = process.env[client.passwordEnv];
-        if (!pass) { console.error(`  ✗ ${client.slug}: falta el secret ${client.passwordEnv}, no se publica`); continue; }
-        await writeFile(join(OUT, "data", `${client.slug}.enc.json`), JSON.stringify(await encryptJSON(report, pass)), "utf8");
+        if (pass) {
+          await writeFile(join(OUT, "data", `${client.slug}.enc.json`), JSON.stringify(await encryptJSON(report, pass)), "utf8");
+          cifrados.push(client.slug);
+        } else {
+          // Todavía no se cargó el secret: se sigue publicando como antes para no
+          // dejar al cliente sin reporte. Apenas exista el secret pasa a cifrado.
+          console.error(`  ⚠ ${client.slug}: falta el secret ${client.passwordEnv}, se publica SIN contraseña`);
+          await writeFile(join(OUT, "data", `${client.slug}.json`), JSON.stringify(report), "utf8");
+        }
       } else {
         await writeFile(join(OUT, "data", `${client.slug}.json`), JSON.stringify(report), "utf8");
       }
@@ -375,6 +383,7 @@ async function main() {
   }
 
   // Panel de agencia (encriptado). Solo si hay contraseña configurada.
+  await writeFile(join(OUT, ".cifrados"), cifrados.join("\n") + "\n", "utf8");
   const agencyPass = process.env.AGENCIA_PASSWORD;
   if (agencyPass) {
     const payload = { updatedAt: new Date().toISOString(), clients: agency };
