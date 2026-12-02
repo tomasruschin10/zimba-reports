@@ -11,6 +11,8 @@ import { readFile, writeFile, mkdir, copyFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { webcrypto as crypto } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { fetchMetaCampaignDaily, fetchMetaAdDaily, fetchMetaDemographics, fetchMetaDevices, fetchMetaThumbnails, metaDiag, metaProbe, fetchMetaAdsetDaily, fetchMetaStatuses } from "./fetchers/meta.js";
 import { fetchGoogleAll } from "./fetchers/google.js";
 import { fetchGa4, applyGa4 } from "./fetchers/ga4.js";
@@ -56,7 +58,10 @@ async function loadPrev(slug) {
 let CLIENTS_BY_SLUG = {};
 function clientPass(slug) {
   const env = CLIENTS_BY_SLUG[slug]?.passwordEnv;
-  return env ? process.env[env] || null : null;
+  if (!env) return null;
+  if (process.env[env]) return process.env[env];
+  // Respaldo: contraseña guardada en el runner (~/.reporte_pass_<slug>), la crea set-report-pass.yml.
+  try { return readFileSync(join(homedir(), `.reporte_pass_${slug}`), "utf8").trim() || null; } catch { return null; }
 }
 
 async function buildClient(client) {
@@ -360,7 +365,7 @@ async function main() {
       if (!report) continue;
       if (client.passwordEnv) {
         // Reporte privado: solo se publica encriptado con la contraseña del cliente.
-        const pass = process.env[client.passwordEnv];
+        const pass = clientPass(client.slug);
         if (pass) {
           await writeFile(join(OUT, "data", `${client.slug}.enc.json`), JSON.stringify(await encryptJSON(report, pass)), "utf8");
           cifrados.push(client.slug);
