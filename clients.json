@@ -245,5 +245,70 @@
         "slug": "fur"
       }
     }
+  },
+  {
+    "slug": "unomotos",
+    "passwordEnv": "REPORTE_PASS_UNOMOTOS",
+    "name": "UnoMotos",
+    "usdRate": 1350,
+    "desde": "2026-11-01",
+    "sources": {
+      "meta": {
+        "accounts": [
+          {
+            "id": "act_570206403735750",
+            "label": "Meta",
+            "mode": "leads",
+            "leadTypes": [
+              [
+                "offsite_conversion.fb_pixel_submit_application",
+                "submit_application_website",
+                "submit_application_total",
+                "onsite_web_app_submit_application"
+              ],
+              [
+                "onsite_conversion.lead_grouped",
+                "leadgen.other"
+              ],
+              [
+                "offsite_conversion.fb_pixel_lead"
+              ]
+            ]
+          }
+        ]
+      },
+      "google": [
+        {
+          "enabled": true,
+          "customerId": "3153259612",
+          "label": "Google UnoMotos",
+          "mode": "leads"
+        },
+        {
+          "enabled": true,
+          "customerId": "5782375484",
+          "label": "Google Motos en Cuotas",
+          "mode": "leads"
+        },
+        {
+          "enabled": true,
+          "customerId": "8565357360",
+          "label": "Google Voge",
+          "mode": "leads"
+        },
+        {
+          "enabled": true,
+          "customerId": "7238210476",
+          "label": "Google Hero",
+          "mode": "leads"
+        },
+        {
+          "enabled": true,
+          "customerId": "4023737774",
+          "label": "Google Taller",
+          "mode": "leads"
+        }
+      ]
+    }
   }
 ]

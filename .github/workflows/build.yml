@@ -43,6 +43,8 @@ jobs:
           REPORTE_PASS_MANTRA: ${{ secrets.REPORTE_PASS_MANTRA }}
           REPORTE_PASS_JUFRE: ${{ secrets.REPORTE_PASS_JUFRE }}
           REPORTE_PASS_TERRES: ${{ secrets.REPORTE_PASS_TERRES }}
+          REPORTE_PASS_UNOMOTOS: ${{ secrets.REPORTE_PASS_UNOMOTOS }}
+          DEBUG_ACTIONS: "570206403735750"
         run: npm run build
       - name: Sumar lo ya publicado (landings, alertas) y sacar datos sin cifrar
         run: |
