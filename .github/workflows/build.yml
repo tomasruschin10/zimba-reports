@@ -43,7 +43,6 @@ jobs:
           REPORTE_PASS_MANTRA: ${{ secrets.REPORTE_PASS_MANTRA }}
           REPORTE_PASS_JUFRE: ${{ secrets.REPORTE_PASS_JUFRE }}
           REPORTE_PASS_TERRES: ${{ secrets.REPORTE_PASS_TERRES }}
-          REPORTE_PASS_PREDIAL: ${{ secrets.REPORTE_PASS_PREDIAL }}
         run: npm run build
       - name: Sumar lo ya publicado (landings, alertas) y sacar datos sin cifrar
         run: |
@@ -58,6 +57,8 @@ jobs:
             cp -rn /tmp/prev/. public/
           fi
           rm -f public/data/_diag.json
+          # Clientes dados de baja: no se vuelven a publicar.
+          rm -f public/data/predial.json public/data/predial.enc.json public/predial.html
           # Clientes publicados cifrados en este build: se borra su .json plano viejo.
           if [ -f public/.cifrados ]; then
             while read -r s; do [ -n "$s" ] && rm -f "public/data/$s.json"; done < public/.cifrados

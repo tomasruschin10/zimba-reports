@@ -226,31 +226,6 @@
     }
   },
   {
-    "slug": "predial",
-    "passwordEnv": "REPORTE_PASS_PREDIAL",
-    "name": "Predial",
-    "usdRate": 1500,
-    "desde": "2026-01-01",
-    "sources": {
-      "meta": {
-        "accounts": [
-          {
-            "id": "act_1232297171727945",
-            "label": "Predial",
-            "mode": "leads",
-            "adsets": true,
-            "leadTypes": [
-              [
-                "onsite_conversion.lead_grouped",
-                "leadgen.other"
-              ]
-            ]
-          }
-        ]
-      }
-    }
-  },
-  {
     "slug": "fur",
     "name": "Fur",
     "usdRate": 1350,
