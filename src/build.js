@@ -187,8 +187,8 @@ async function buildClient(client) {
       // Cuenta de Google en modo leads (ej. Terres): sus conversiones son leads, no compras.
       const asLeads = (r) => (g.mode === "leads" ? { ...r, leads: r.purchases, purchases: 0, revenue: 0 } : r);
       for (const r of campaigns) campaignRows.push({ account: label, ...asLeads(r) });
-      googleAdGroups.push(...adGroups.map((r) => ({ account: label, ...asLeads(r) })));
-      googleKeywords.push(...keywords.map((r) => ({ account: label, ...asLeads(r) })));
+      for (const r of adGroups) googleAdGroups.push({ account: label, ...asLeads(r) });
+      for (const r of keywords) googleKeywords.push({ account: label, ...asLeads(r) });
       accounts.push(label);
       accountModes[label] = g.mode || "sales";
       accountPlatforms[label] = "google";
