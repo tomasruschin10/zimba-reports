@@ -770,11 +770,24 @@ function render(){
     </table></div>`:""}
     `:""}
 
+    ${(DATA.cambios&&DATA.cambios.length)?`<p class="eyebrow">Cambios realizados <span style="font-weight:400;color:var(--faint);font-size:12px">· qué se tocó en las cuentas y por qué</span></p>
+    <div class="tblcard scroll"><table>
+      <thead><tr><th style="text-align:left">Fecha</th><th style="text-align:left">Cuenta</th><th style="text-align:left">Campaña / área</th><th style="text-align:left">Cambio</th><th style="text-align:left">Motivo</th></tr></thead>
+      <tbody>${DATA.cambios.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))).map(c=>`<tr><td style="text-align:left;white-space:nowrap">${escH(fmtFecha(c.fecha))}</td><td style="text-align:left">${escH(c.cuenta)}</td><td style="text-align:left">${escH(c.campana)}</td><td style="text-align:left">${escH(c.cambio)}</td><td style="text-align:left;color:var(--muted)">${escH(c.motivo)}</td></tr>`).join("")}</tbody>
+    </table></div>`:""}
+    ${(DATA.pendientes&&DATA.pendientes.length)?`<p class="eyebrow">Próximos pasos</p>
+    <div class="tblcard scroll"><table>
+      <thead><tr><th style="text-align:left">Cuenta</th><th style="text-align:left">Tema</th><th style="text-align:left">Detalle</th></tr></thead>
+      <tbody>${DATA.pendientes.map(p=>`<tr><td style="text-align:left">${escH(p.cuenta)}</td><td style="text-align:left">${escH(p.tema)}</td><td style="text-align:left">${escH(p.detalle)}</td></tr>`).join("")}</tbody>
+    </table></div>`:""}
+
     <footer>Zimba Digital · se actualiza varias veces por día</footer>`;
 
   attachCharts();
 }
 
+function escH(v){return String(v==null?"":v).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+function fmtFecha(f){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(f||""));return m?`${m[3]}/${m[2]}/${m[1]}`:String(f||"");}
 function setView(k){view=k;render();}
 function setCompare(k){compare=k;render();}
 function setCurrency(k){currency=k;render();}

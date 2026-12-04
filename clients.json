@@ -309,6 +309,100 @@
           "mode": "leads"
         }
       ]
-    }
+    },
+    "cambios": [
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google UnoMotos",
+        "campana": "Credito Personal 110 - financiación",
+        "cambio": "Se apagaron la Red de Display y los socios de búsqueda: la campaña sale solo en la Búsqueda de Google",
+        "motivo": "Display y socios sumaban gasto sin traer contactos"
+      },
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google UnoMotos",
+        "campana": "Financiación - Search",
+        "cambio": "Se apagaron la Red de Display y los socios de búsqueda: la campaña sale solo en la Búsqueda de Google",
+        "motivo": "Display y socios sumaban gasto sin traer contactos"
+      },
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google UnoMotos",
+        "campana": "Brand - UnoMotos",
+        "cambio": "Se apagaron la Red de Display y los socios de búsqueda: la campaña sale solo en la Búsqueda de Google",
+        "motivo": "Display y socios sumaban gasto sin traer contactos"
+      },
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google UnoMotos",
+        "campana": "SEARCH | UNOMOTOS | Motomel - genérica",
+        "cambio": "Se apagaron la Red de Display y los socios de búsqueda: la campaña sale solo en la Búsqueda de Google",
+        "motivo": "Display y socios sumaban gasto sin traer contactos"
+      },
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google UnoMotos",
+        "campana": "SEARCH | UNOMOTOS | GILERA - genérica",
+        "cambio": "Se apagaron la Red de Display y los socios de búsqueda: la campaña sale solo en la Búsqueda de Google",
+        "motivo": "Display y socios sumaban gasto sin traer contactos"
+      },
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google UnoMotos",
+        "campana": "SEARCH | UNOMOTOS | GILERA | SMASH 110",
+        "cambio": "Se apagó la Red de Display: la campaña sale solo en la Búsqueda de Google",
+        "motivo": "Display sumaba gasto sin traer contactos"
+      },
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google UnoMotos",
+        "campana": "MOTOMEL BLITZ 110 · KELLER CRONO 110 · ZANELLA ZB 110",
+        "cambio": "Revisadas, sin cambios: ya salían solo en Búsqueda",
+        "motivo": "—"
+      },
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google Motos en Cuotas",
+        "campana": "Search — Motos financiadas — CABA y GBA",
+        "cambio": "Revisada, sin cambios: ya salía solo en Búsqueda",
+        "motivo": "—"
+      },
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google UnoMotos",
+        "campana": "Conversiones (objetivo Contacto)",
+        "cambio": "Se probó pasar \"Whatsapp - marcas\" a secundaria y se volvió a principal el mismo día. Queda como estaba",
+        "motivo": "Las 8 campañas de modelos optimizan por Contacto; sin esa acción quedaban optimizando solo por clics en el botón de llamar"
+      },
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google UnoMotos",
+        "campana": "Conversiones (revisión)",
+        "cambio": "Sin cambios. Cada campaña optimiza por su objetivo: 94 por mensajes de WhatsApp, Crédito Personal y Financiación por formulario, 8 de modelos por Contacto",
+        "motivo": "Las acciones locales del perfil de Google figuran como principales, pero ninguna campaña optimiza por ellas"
+      }
+    ],
+    "pendientes": [
+      {
+        "cuenta": "Todas",
+        "tema": "Eventos en GTM (GTM-TDXVS72)",
+        "detalle": "Un único evento en GA4 para formulario y botón de WhatsApp, sin duplicados, y que las campañas optimicen por esos"
+      },
+      {
+        "cuenta": "Google Motos en Cuotas",
+        "tema": "Demand Gen | Videos",
+        "detalle": "Revisar qué cuenta como conversión (680 a $1.336), probablemente incluye vistas de video"
+      },
+      {
+        "cuenta": "Google Voge",
+        "tema": "Medición",
+        "detalle": "Sumar la conversión de WhatsApp o formulario, sin frenar campañas"
+      },
+      {
+        "cuenta": "Google UnoMotos",
+        "tema": "PMax local",
+        "detalle": "Campaña con radio de 4-5 km cuando el evento esté limpio"
+      }
+    ]
   }
 ]

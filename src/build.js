@@ -305,6 +305,8 @@ async function buildClient(client) {
     tienda,
     ga4Channels,
     revenueSource,
+    cambios: Array.isArray(client.cambios) ? client.cambios : [],
+    pendientes: Array.isArray(client.pendientes) ? client.pendientes : [],
   };
 }
 
