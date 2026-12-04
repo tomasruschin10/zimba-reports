@@ -1,29 +1,9 @@
 name: Diag disco (temporal)
 on: workflow_dispatch
-permissions:
-  contents: write
 jobs:
-  diag:
+  limpiar:
     runs-on: [self-hosted, zimba]
     steps:
-      - name: Medir, limpiar caches y medir
-        run: |
-          set +e
-          { echo "== ANTES"; df -h / ; echo "== HOME"; du -xsh ~/* ~/.[a-z]* 2>/dev/null | sort -h | tail -15;
-            echo "== RUNNER"; du -xsh "$RUNNER_WORKSPACE"/.. 2>/dev/null; du -xsh "$(dirname "$RUNNER_WORKSPACE")"/* 2>/dev/null | sort -h | tail -10;
-            echo "== /var"; du -xsh /var/* 2>/dev/null | sort -h | tail -8;
-            echo "== /tmp"; du -xsh /tmp 2>/dev/null;
-            echo "== top dirs /"; du -xh --max-depth=2 / 2>/dev/null | sort -h | tail -20; } > /tmp/diskrep.txt
-          npm cache clean --force >/dev/null 2>&1
-          rm -rf ~/.cache/ms-playwright ~/.cache/puppeteer 2>/dev/null
-          find /tmp -maxdepth 1 -user "$(id -u)" -mtime +1 -exec rm -rf {} + 2>/dev/null
-          find "$(dirname "$RUNNER_WORKSPACE")/../_diag" -name '*.log' -mtime +3 -delete 2>/dev/null
-          { echo "== DESPUES"; df -h / ; } >> /tmp/diskrep.txt
-          mkdir -p /tmp/dd && cd /tmp/dd
-          openssl rand -hex 32 > k; openssl enc -aes-256-cbc -pbkdf2 -in /tmp/diskrep.txt -out out.enc -pass file:k
-          curl -s -o pub.pem "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/diag/pub.pem"
-          openssl pkeyutl -encrypt -pubin -inkey pub.pem -in k -out key.enc; rm -f k
-          git init -q; git config user.name zimba-bot; git config user.email bot@zimba.com.ar
-          git checkout -q --orphan diag-out; git add out.enc key.enc; git commit -qm diag
-          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" diag-out
-          cd /; rm -rf /tmp/dd /tmp/diskrep.txt
+      - run: |
+          find ~ -maxdepth 1 -name 'actions_github_pages_*' -mmin +30 -exec rm -rf {} + || true
+          df -h / | tail -1 | awk '{print $4}' > /dev/null

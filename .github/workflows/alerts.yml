@@ -23,6 +23,8 @@ jobs:
     runs-on: [self-hosted, zimba]
     timeout-minutes: 15
     steps:
+      - name: Limpiar restos de deploys viejos (llenaban el disco)
+        run: find ~ -maxdepth 1 -name 'actions_github_pages_*' -mmin +30 -exec rm -rf {} + || true
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
