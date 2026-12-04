@@ -1,9 +1,0 @@
-name: Diag disco (temporal)
-on: workflow_dispatch
-jobs:
-  limpiar:
-    runs-on: [self-hosted, zimba]
-    steps:
-      - run: |
-          find ~ -maxdepth 1 -name 'actions_github_pages_*' -mmin +30 -exec rm -rf {} + || true
-          df -h / | tail -1 | awk '{print $4}' > /dev/null
