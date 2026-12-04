@@ -356,6 +356,20 @@
       {
         "fecha": "2026-12-04",
         "cuenta": "Google UnoMotos",
+        "campana": "Palabras Genericas - Search",
+        "cambio": "Se apagaron la Red de Display y los socios de búsqueda: la campaña sale solo en la Búsqueda de Google",
+        "motivo": "Display y socios sumaban gasto sin traer contactos"
+      },
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google UnoMotos",
+        "campana": "SEARCH | COMPETENCIA | MOTO ROMA",
+        "cambio": "Se apagó la Red de Display: la campaña sale solo en la Búsqueda de Google",
+        "motivo": "Display sumaba gasto sin traer contactos"
+      },
+      {
+        "fecha": "2026-12-04",
+        "cuenta": "Google UnoMotos",
         "campana": "MOTOMEL BLITZ 110 · KELLER CRONO 110 · ZANELLA ZB 110",
         "cambio": "Revisadas, sin cambios: ya salían solo en Búsqueda",
         "motivo": "—"
