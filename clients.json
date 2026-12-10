@@ -247,6 +247,32 @@
     }
   },
   {
+    "slug": "reinabatata",
+    "name": "Reina Batata",
+    "usdRate": 1350,
+    "passwordEnv": "REPORTE_PASS_REINABATATA",
+    "sources": {
+      "meta": {
+        "accounts": [
+          {
+            "id": "act_132593714053469",
+            "label": "Reina Batata",
+            "mode": "sales"
+          },
+          {
+            "id": "act_10151917200222097",
+            "label": "Reina Batata - MP",
+            "mode": "sales"
+          }
+        ]
+      },
+      "tiendanube": {
+        "enabled": true,
+        "slug": "reinabatata"
+      }
+    }
+  },
+  {
     "slug": "unomotos",
     "passwordEnv": "REPORTE_PASS_UNOMOTOS",
     "name": "UnoMotos",
