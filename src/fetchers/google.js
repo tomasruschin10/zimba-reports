@@ -118,7 +118,7 @@ export async function fetchGoogleAll(config, since, until) {
     SELECT campaign.name, ad_group.name, ad_group_criterion.keyword.text, segments.date,
            metrics.cost_micros, metrics.impressions, metrics.clicks,
            metrics.conversions, metrics.conversions_value
-    FROM keyword_view ${range}`);
+    FROM keyword_view ${range} AND metrics.cost_micros > 0`); // solo keywords con gasto: el reporte muestra el top por inversión y así no se queda sin memoria en cuentas grandes (UnoMotos)
   const keywords = kwRows.map((r) => ({
     date: r.segments?.date,
     campaign_name: r.campaign?.name || "(sin nombre)",

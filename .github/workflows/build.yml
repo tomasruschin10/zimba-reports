@@ -25,6 +25,7 @@ jobs:
       - name: Build estático
         env:
           TZ: America/Argentina/Buenos_Aires
+          NODE_OPTIONS: --max-old-space-size=4096
           META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
           META_API_VERSION: v25.0
           GOOGLE_ADS_DEVELOPER_TOKEN: ${{ secrets.GOOGLE_ADS_DEVELOPER_TOKEN }}
