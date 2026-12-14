@@ -307,6 +307,9 @@ async function buildClient(client) {
     revenueSource,
     cambios: Array.isArray(client.cambios) ? client.cambios : [],
     pendientes: Array.isArray(client.pendientes) ? client.pendientes : [],
+    semanal: !!client.semanal,
+    semanalNota: client.semanalNota || "",
+    ventas: Array.isArray(client.ventas) ? client.ventas : [],
   };
 }
 

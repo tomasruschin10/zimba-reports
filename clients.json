@@ -333,6 +333,69 @@
     },
     "cambios": [
       {
+        "fecha": "2026-12-02",
+        "cuenta": "Meta",
+        "campana": "Motos en cuotas - Tráfico directo",
+        "cambio": "Presupuesto de $50.000 a $30.000 por día",
+        "motivo": "Trae visitas a la web, no contactos; la diferencia va a campañas de contacto"
+      },
+      {
+        "fecha": "2026-12-02",
+        "cuenta": "Meta",
+        "campana": "2DEC | Leads (Botón de WSP)",
+        "cambio": "Campaña nueva de remarketing con 3 videos de la 110",
+        "motivo": "Volver a mostrarle anuncios a quien ya visitó la web, midiendo el clic a WhatsApp"
+      },
+      {
+        "fecha": "2026-12-03",
+        "cuenta": "Meta",
+        "campana": "2DEC | Leads (Botón de WSP)",
+        "cambio": "Presupuesto de $25.000 a $45.000 por día",
+        "motivo": "Darle volumen para que aprenda más rápido"
+      },
+      {
+        "fecha": "2026-12-03",
+        "cuenta": "Meta",
+        "campana": "3DEC | Taller",
+        "cambio": "Campaña nueva armada, en pausa",
+        "motivo": "Lista para activar cuando se defina el presupuesto del taller"
+      },
+      {
+        "fecha": "2026-12-11",
+        "cuenta": "Meta",
+        "campana": "2DEC | Leads (Botón de WSP)",
+        "cambio": "Salieron 2 videos y entró 1 de la línea Blitz",
+        "motivo": "Renovar creativos"
+      },
+      {
+        "fecha": "2026-12-14",
+        "cuenta": "Meta",
+        "campana": "Medición",
+        "cambio": "Se empezó a medir el clic al botón de WhatsApp de la web. Se revisó que el formulario de crédito cuente cuando la persona lo envía",
+        "motivo": "Que las campañas aprendan de contactos reales"
+      },
+      {
+        "fecha": "2026-12-11",
+        "cuenta": "Google Hero",
+        "campana": "Hunk 125R · Hunk 150 Xtec · Xpulse 200",
+        "cambio": "Anuncios nuevos",
+        "motivo": "Mejorar la relevancia de los anuncios"
+      },
+      {
+        "fecha": "2026-12-14",
+        "cuenta": "Google UnoMotos",
+        "campana": "Medición",
+        "cambio": "Se empezó a medir el clic al botón de WhatsApp de la web",
+        "motivo": "Que las campañas aprendan de contactos reales"
+      },
+      {
+        "fecha": "2026-12-14",
+        "cuenta": "Google UnoMotos",
+        "campana": "VOGE y Hero",
+        "cambio": "Campañas de VOGE y Hero preparadas dentro de la cuenta principal, solo en Búsqueda y con zona CABA + 100 km (en pausa)",
+        "motivo": "Unificar todo en una cuenta para que aprenda con más datos"
+      },
+      {
         "fecha": "2026-12-04",
         "cuenta": "Google UnoMotos",
         "campana": "Credito Personal 110 - financiación",
@@ -419,25 +482,42 @@
     ],
     "pendientes": [
       {
-        "cuenta": "Todas",
-        "tema": "Eventos en GTM (GTM-TDXVS72)",
-        "detalle": "Un único evento en GA4 para formulario y botón de WhatsApp, sin duplicados, y que las campañas optimicen por esos"
+        "cuenta": "Google UnoMotos",
+        "tema": "VOGE y Hero",
+        "detalle": "Terminar de pasarlas a la cuenta principal y apagar las cuentas viejas cuando tengan un costo por lead parecido"
       },
       {
-        "cuenta": "Google Motos en Cuotas",
-        "tema": "Demand Gen | Videos",
-        "detalle": "Revisar qué cuenta como conversión (680 a $1.336), probablemente incluye vistas de video"
+        "cuenta": "Google Taller",
+        "tema": "Presupuesto del taller",
+        "detalle": "Evaluar pasar parte del presupuesto a las campañas de motos que hoy se quedan sin presupuesto"
       },
       {
-        "cuenta": "Google Voge",
-        "tema": "Medición",
-        "detalle": "Sumar la conversión de WhatsApp o formulario, sin frenar campañas"
+        "cuenta": "Google UnoMotos y Motos en Cuotas",
+        "tema": "\"Moto con DNI\"",
+        "detalle": "Definir qué cuenta se queda con esas búsquedas, para que no compitan entre sí"
       },
       {
         "cuenta": "Google UnoMotos",
-        "tema": "PMax local",
-        "detalle": "Campaña con radio de 4-5 km cuando el evento esté limpio"
+        "tema": "Remarketing",
+        "detalle": "Armar una campaña Performance Max para volver a mostrarle anuncios a quien ya consultó"
+      },
+      {
+        "cuenta": "Google UnoMotos",
+        "tema": "Brand",
+        "detalle": "Subir el presupuesto de la campaña de marca"
+      },
+      {
+        "cuenta": "Meta",
+        "tema": "Impulso 110",
+        "detalle": "Videos nuevos"
+      },
+      {
+        "cuenta": "Todas",
+        "tema": "Leads y ventas",
+        "detalle": "Unificar con el reporte de UnoMotos: leads recibidos, leads que pasan el filtro y ventas por canal, para sumarlo a las campañas"
       }
-    ]
+    ],
+    "semanal": true,
+    "ventas": []
   }
 ]

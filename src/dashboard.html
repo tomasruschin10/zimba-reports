@@ -676,6 +676,7 @@ function render(){
     ${acctBar}
     <div class="bar"><span class="lbl">Período</span>${viewOpts.map(o=>`<span class="pill ${view===o.key?"on":""}" onclick="setView('${o.key}')">${o.label}</span>`).join("")}</div>
     ${filtrosBar}
+    ${semanalHTML()}
 
     ${currency==="USD"?`<div class="aviso" style="margin-top:14px">Valores convertidos a <b>USD</b> a un tipo de cambio de <b>$${num(usdRate)}</b> (editable arriba). Es una conversión de referencia con la cotización de hoy: montos de fechas pasadas no reflejan el dólar de ese día.</div>`:""}
     <p class="eyebrow">Resumen <span style="font-weight:400;color:var(--faint);font-size:12px">· ${mode==="leads"?(hasForm?(hasMsg?"leads y mensajes":"leads"):"mensajes"):(DATA.revenueSource==="ga4"?"venta según Analytics":"venta")} · vs período anterior</span></p>
@@ -770,12 +771,12 @@ function render(){
     </table></div>`:""}
     `:""}
 
-    ${(DATA.cambios&&DATA.cambios.length)?`<p class="eyebrow">Cambios realizados <span style="font-weight:400;color:var(--faint);font-size:12px">· qué se tocó en las cuentas y por qué</span></p>
+    ${(!semanalOn()&&DATA.cambios&&DATA.cambios.length)?`<p class="eyebrow">Cambios realizados <span style="font-weight:400;color:var(--faint);font-size:12px">· qué se tocó en las cuentas y por qué</span></p>
     <div class="tblcard scroll"><table>
       <thead><tr><th style="text-align:left">Fecha</th><th style="text-align:left">Cuenta</th><th style="text-align:left">Campaña / área</th><th style="text-align:left">Cambio</th><th style="text-align:left">Motivo</th></tr></thead>
       <tbody>${DATA.cambios.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))).map(c=>`<tr><td style="text-align:left;white-space:nowrap">${escH(fmtFecha(c.fecha))}</td><td style="text-align:left">${escH(c.cuenta)}</td><td style="text-align:left">${escH(c.campana)}</td><td style="text-align:left">${escH(c.cambio)}</td><td style="text-align:left;color:var(--muted)">${escH(c.motivo)}</td></tr>`).join("")}</tbody>
     </table></div>`:""}
-    ${(DATA.pendientes&&DATA.pendientes.length)?`<p class="eyebrow">Próximos pasos</p>
+    ${(!semanalOn()&&DATA.pendientes&&DATA.pendientes.length)?`<p class="eyebrow">Próximos pasos</p>
     <div class="tblcard scroll"><table>
       <thead><tr><th style="text-align:left">Cuenta</th><th style="text-align:left">Tema</th><th style="text-align:left">Detalle</th></tr></thead>
       <tbody>${DATA.pendientes.map(p=>`<tr><td style="text-align:left">${escH(p.cuenta)}</td><td style="text-align:left">${escH(p.tema)}</td><td style="text-align:left">${escH(p.detalle)}</td></tr>`).join("")}</tbody>
@@ -786,6 +787,64 @@ function render(){
   attachCharts();
 }
 
+// ── Reunión semanal (clients.json → "semanal": true). Orden pensado para la reunión con el
+// cliente: performance general (ventas, leads, costo por lead), plataformas, Google y Meta por
+// campaña con sus cambios, y próximos pasos. Semanas completas de lunes a domingo; ignora los
+// filtros de arriba. Ventas y leads según el cliente salen de clients.json → "ventas".
+function semanalOn(){return !!DATA.semanal&&account==="Todas";}
+function semanalHTML(){
+  if(!semanalOn())return "";
+  const hoy=new Date();const dow=(hoy.getDay()+6)%7;
+  const lunes=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-dow,12);
+  const fmtD=(d)=>d.toLocaleDateString("es-AR",{day:"numeric",month:"short"}).replace(".","");
+  const W=[];for(let i=1;i<=6;i++){const a=new Date(lunes);a.setDate(lunes.getDate()-7*i);const b=new Date(a);b.setDate(a.getDate()+6);W.push({from:ymd(a),to:ymd(b),label:`${fmtD(a)} – ${fmtD(b)}`});}
+  const rowsIn=(w,pred)=>DATA.campaignRows.filter(r=>inRange(r.date,w.from,w.to)&&(!pred||pred(r)));
+  const agg=(rows)=>{const t=sumRows(rows);const l=t.leads+t.messages;return {spend:t.spend,leads:l,cpl:l>0?t.spend/l:0};};
+  const vent=(w)=>(DATA.ventas||[]).find(v=>v.semana===w.from)||{};
+  const isG=(r)=>isGoogleAcct(r.account);
+  const dl=(c,p,dir)=>{if(!p||c==null)return "";const pct=((c-p)/Math.abs(p))*100;const good=dir===0?null:(dir===1?pct>=0:pct<=0);
+    return ` <span style="font-size:11px;color:${good==null?"var(--faint)":good?"var(--pos)":"var(--neg)"}">${pct>=0?"▲":"▼"}${Math.abs(pct).toFixed(0)}%</span>`;};
+  const vv=(x)=>x==null||x===""?`<span style="color:var(--faint)">—</span>`:num(x);
+  // 1. Performance general
+  const gen=W.map(w=>{const t=agg(rowsIn(w));const v=vent(w);return {...w,...t,ventas:v.ventas,leadsCli:v.leadsCliente};});
+  const genBody=gen.map((w,i)=>{const p=gen[i+1];return `<tr><td>${w.label}</td>
+    <td>${vv(w.ventas)}${p&&w.ventas!=null&&p.ventas!=null?dl(w.ventas,p.ventas,1):""}</td>
+    <td>${vv(w.leadsCli)}</td>
+    <td>${num(w.leads)}${p?dl(w.leads,p.leads,1):""}</td>
+    <td>${money(w.spend)}${p?dl(w.spend,p.spend,0):""}</td>
+    <td>${w.leads>0?money(w.cpl):"—"}${p?dl(w.cpl,p.cpl,-1):""}</td>
+    <td>${w.ventas>0?money(w.spend/w.ventas):`<span style="color:var(--faint)">—</span>`}</td></tr>`;}).join("");
+  // 2. Plataformas: última semana vs anterior
+  const [U,A]=W;
+  const plat=[["Google Ads",isG],["Meta Ads",(r)=>!isG(r)]].map(([n,f])=>({n,c:agg(rowsIn(U,f)),p:agg(rowsIn(A,f))}));
+  const platBody=plat.map(x=>`<tr><td>${x.n}</td><td>${money(x.c.spend)}${dl(x.c.spend,x.p.spend,0)}</td><td>${num(x.c.leads)}${dl(x.c.leads,x.p.leads,1)}</td><td>${x.c.leads>0?money(x.c.cpl):"—"}${dl(x.c.cpl,x.p.cpl,-1)}</td></tr>`).join("");
+  // 3/4. Por campaña
+  const porCamp=(f)=>{const m=new Map();
+    for(const [k,w] of [["c",U],["p",A]])for(const r of rowsIn(w,f)){const key=r.account+"|"+r.campaign_name;if(!m.has(key))m.set(key,{name:r.campaign_name,acc:r.account,c:[],p:[]});m.get(key)[k].push(r);}
+    return [...m.values()].map(x=>({name:x.name,acc:x.acc,c:agg(x.c),p:agg(x.p)})).filter(x=>x.c.spend>0||x.p.spend>0).sort((a,b)=>b.c.spend-a.c.spend);};
+  const accLbl=(a)=>String(a).replace(/^Google\s*/i,"")||"Google";
+  const campTbl=(list,showAcc)=>`<div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Campaña</th>${showAcc?'<th style="text-align:left">Cuenta</th>':""}<th>Inversión</th><th>Leads</th><th>Costo/lead</th><th>Costo/lead sem. anterior</th></tr></thead><tbody>${
+    list.map(x=>`<tr><td>${escH(x.name)}</td>${showAcc?`<td style="text-align:left;color:var(--muted);font-size:13px">${escH(accLbl(x.acc))}</td>`:""}<td>${money(x.c.spend)}${dl(x.c.spend,x.p.spend,0)}</td><td>${num(x.c.leads)}${dl(x.c.leads,x.p.leads,1)}</td><td>${x.c.leads>0?money(x.c.cpl):"—"}${x.c.leads>0&&x.p.leads>0?dl(x.c.cpl,x.p.cpl,-1):""}</td><td style="color:var(--muted)">${x.p.leads>0?money(x.p.cpl):"—"}</td></tr>`).join("")||'<tr><td colspan="6" style="color:var(--muted)">Sin inversión.</td></tr>'}</tbody></table></div>`;
+  const cambiosDe=(fg)=>{const L=(DATA.cambios||[]).filter(c=>/^google/i.test(c.cuenta||"")===fg).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
+    return L.length?`<div class="tblcard scroll" style="margin-top:10px"><table><thead><tr><th style="text-align:left">Fecha</th><th style="text-align:left">Campaña / área</th><th style="text-align:left">Cambio</th><th style="text-align:left">Por qué</th></tr></thead><tbody>${L.map(c=>`<tr><td style="text-align:left;white-space:nowrap">${escH(fmtFecha(c.fecha))}</td><td style="text-align:left">${escH(c.campana)}</td><td style="text-align:left">${escH(c.cambio)}</td><td style="text-align:left;color:var(--muted)">${escH(c.motivo)}</td></tr>`).join("")}</tbody></table></div>`:"";};
+  const sub=(t)=>`<span style="font-weight:400;color:var(--faint);font-size:12px">· ${t}</span>`;
+  const pend=DATA.pendientes||[];
+  return `
+    <p class="eyebrow">1 · Performance general ${sub("ventas, leads y costo por lead por semana (lunes a domingo) · % vs semana anterior")}</p>
+    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Semana</th><th>Ventas</th><th>Leads según UnoMotos</th><th>Leads según plataformas</th><th>Inversión</th><th>Costo por lead</th><th>Costo por venta</th></tr></thead><tbody>${genBody}</tbody></table></div>
+    <div class="aviso" style="margin-top:10px">${escH(DATA.semanalNota||"Las plataformas cuentan cada contacto (formulario, WhatsApp, llamada). Las ventas y los leads que llegan a su sistema los carga el cliente: así unificamos los números y vemos qué campaña trae ventas, no solo contactos.")}</div>
+    <p class="eyebrow">2 · Por plataforma ${sub(`${U.label} vs ${A.label}`)}</p>
+    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Plataforma</th><th>Inversión</th><th>Leads</th><th>Costo por lead</th></tr></thead><tbody>${platBody}</tbody></table></div>
+    <p class="eyebrow">3 · Google Ads por campaña ${sub(`${U.label} · % vs semana anterior`)}</p>
+    ${(()=>{const L=porCamp(isG);const top=L.slice(0,15);const rest=L.length-top.length;return campTbl(top,true)+(rest>0?`<div style="font-size:12px;color:var(--faint);margin-top:6px">Las 15 campañas con más inversión. Hay ${rest} más con menos inversión: se ven abajo, en Por campaña.</div>`:"");})()}
+    <p class="eyebrow" style="margin-top:14px">Cambios en Google Ads</p>${cambiosDe(true)}
+    <p class="eyebrow">4 · Meta Ads por campaña ${sub(`${U.label} · % vs semana anterior`)}</p>
+    ${campTbl(porCamp((r)=>!isG(r)),false)}
+    <p class="eyebrow" style="margin-top:14px">Cambios en Meta Ads</p>${cambiosDe(false)}
+    ${pend.length?`<p class="eyebrow">5 · Próximos pasos</p>
+    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Tema</th><th style="text-align:left">Detalle</th><th style="text-align:left">Cuenta</th></tr></thead><tbody>${pend.map(p=>`<tr><td style="text-align:left;font-weight:600">${escH(p.tema)}</td><td style="text-align:left">${escH(p.detalle)}</td><td style="text-align:left;color:var(--muted)">${escH(p.cuenta)}</td></tr>`).join("")}</tbody></table></div>`:""}
+    <p class="eyebrow" style="margin-top:28px">Detalle del período elegido arriba</p>`;
+}
 function escH(v){return String(v==null?"":v).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
 function fmtFecha(f){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(f||""));return m?`${m[3]}/${m[2]}/${m[1]}`:String(f||"");}
 function setView(k){view=k;render();}
