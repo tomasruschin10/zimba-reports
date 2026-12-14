@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { webcrypto as crypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { fetchMetaCampaignDaily, fetchMetaAdDaily, fetchMetaDemographics, fetchMetaDevices, fetchMetaThumbnails, metaDiag, metaProbe, fetchMetaAdsetDaily, fetchMetaStatuses } from "./fetchers/meta.js";
+import { fetchMetaCampaignDaily, fetchMetaAdDaily, fetchMetaDemographics, fetchMetaDevices, fetchMetaThumbnails, metaDiag, metaProbe, fetchMetaAdsetDaily, fetchMetaStatuses, registrarTokenMeta } from "./fetchers/meta.js";
 import { fetchGoogleAll } from "./fetchers/google.js";
 import { fetchGa4, applyGa4 } from "./fetchers/ga4.js";
 import { fetchTiktokCampaignDaily, fetchTiktokAdDaily } from "./fetchers/tiktok.js";
@@ -91,6 +91,7 @@ async function buildClient(client) {
   //    fuentes siguen; el cliente se genera igual con lo que haya) ──
   for (const acc of meta?.accounts || []) {
     try {
+      registrarTokenMeta(acc.id, acc.tokenEnv);
       // Cuenta en dólares (ej. Terres): las filas llevan cur:"USD" y el dashboard convierte al sumar.
       const curTag = acc.currency === "USD" ? { cur: "USD" } : {};
       let camps = await fetchMetaCampaignDaily({ adAccountId: acc.id, leadTypes: acc.leadTypes }, since, until);

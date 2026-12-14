@@ -93,8 +93,17 @@ function pickPurchase(arr) {
   for (const t of PURCHASE_TYPES) { const h = arr.find((a) => a.action_type === t); if (h) return Number(h.value) || 0; }
   return 0;
 }
+// Cuentas de Meta fuera del Business de Zimba (ej. Anakata): clients.json → meta[].tokenEnv con el
+// nombre del secret que tiene el token del usuario del sistema de ESE Business.
+const TOKENS = new Map();
+export function registrarTokenMeta(adAccountId, tokenEnv) {
+  if (!adAccountId || !tokenEnv) return;
+  const t = process.env[tokenEnv];
+  if (!t) throw new Error(`Falta el secret ${tokenEnv}`);
+  TOKENS.set(String(adAccountId).replace(/^act_/, ""), t);
+}
 function base(adAccountId) {
-  const token = process.env.META_ACCESS_TOKEN;
+  const token = TOKENS.get(String(adAccountId || "").replace(/^act_/, "")) || process.env.META_ACCESS_TOKEN;
   const version = process.env.META_API_VERSION || "v25.0";
   if (!token) throw new Error("Falta META_ACCESS_TOKEN");
   if (!adAccountId) throw new Error("Falta adAccountId");
