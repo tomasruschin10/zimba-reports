@@ -532,10 +532,11 @@
           "enabled": true,
           "customerId": "2654145752",
           "label": "Google Ads",
-          "mode": "sales",
+          "mode": "leads",
           "authProfile": "ersonal"
         }
       ]
-    }
+    },
+    "leadLabel": "Booking requests"
   }
 ]

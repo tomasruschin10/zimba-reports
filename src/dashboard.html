@@ -784,7 +784,14 @@ function render(){
 
     <footer>${DATA.marcaBlanca?"Se actualiza todos los días":"Zimba Digital · se actualiza varias veces por día"}</footer>`;
 
+  if(DATA.leadLabel)renombrarLeads(DATA.leadLabel);
   attachCharts();
+}
+// clients.json → "leadLabel" (ej. Anakata: "Booking requests"): cambia "Leads" por el nombre que usa el cliente.
+function renombrarLeads(lbl){
+  const w=document.createTreeWalker(document.getElementById("app"),NodeFilter.SHOW_TEXT);let n;
+  while((n=w.nextNode())){const t=n.nodeValue;if(!/lead/i.test(t))continue;
+    n.nodeValue=t.replace(/Costo\s*\/\s*lead/g,"Costo/"+lbl.replace(/s$/,"")).replace(/Costo por lead/g,"Costo por "+lbl.replace(/s$/,"")).replace(/\bLeads\b/g,lbl).replace(/\bleads\b/g,lbl).replace(/\bLead\b/g,lbl.replace(/s$/,""));}
 }
 
 // ── Reunión semanal (clients.json → "semanal": true). Orden pensado para la reunión con el
