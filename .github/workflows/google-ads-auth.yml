@@ -26,7 +26,7 @@ jobs:
           CODE_IN: ${{ inputs.code }}
           PERFIL: ${{ inputs.perfil }}
         run: |
-          P=$(echo "$PERFIL" | tr -cd 'a-z0-9-'); [ -n "$P" ] || { echo "perfil inválido"; exit 1; }
+          P=$(echo "$PERFIL" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9-'); [ -n "$P" ] || { echo "perfil inválido"; exit 1; }
           if [ -z "$CODE_IN" ]; then
             URL=$(python3 -c 'import os,urllib.parse as u;print("https://accounts.google.com/o/oauth2/v2/auth?"+u.urlencode({"client_id":os.environ["CID"],"redirect_uri":"http://localhost:4444","response_type":"code","scope":"https://www.googleapis.com/auth/adwords","access_type":"offline","prompt":"consent"}))')
             printf '%s' "$URL" > /tmp/out.txt
