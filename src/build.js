@@ -183,7 +183,7 @@ async function buildClient(client) {
     if (!g?.enabled || !g.customerId) continue;
     const label = g.label || "Google";
     try {
-      const { campaigns, adGroups, keywords } = await fetchGoogleAll({ customerId: g.customerId }, since, until);
+      const { campaigns, adGroups, keywords } = await fetchGoogleAll({ customerId: g.customerId, authProfile: g.authProfile, loginCustomerId: g.loginCustomerId }, since, until);
       // Cuenta de Google en modo leads (ej. Terres): sus conversiones son leads, no compras.
       const asLeads = (r) => (g.mode === "leads" ? { ...r, leads: r.purchases, purchases: 0, revenue: 0 } : r);
       for (const r of campaigns) campaignRows.push({ account: label, ...asLeads(r) });
@@ -308,6 +308,7 @@ async function buildClient(client) {
     cambios: Array.isArray(client.cambios) ? client.cambios : [],
     pendientes: Array.isArray(client.pendientes) ? client.pendientes : [],
     semanal: !!client.semanal,
+    marcaBlanca: !!client.marcaBlanca,
     semanalNota: client.semanalNota || "",
     ventas: Array.isArray(client.ventas) ? client.ventas : [],
   };
@@ -374,6 +375,10 @@ async function main() {
         if (pass) {
           await writeFile(join(OUT, "data", `${client.slug}.enc.json`), JSON.stringify(await encryptJSON(report, pass)), "utf8");
           cifrados.push(client.slug);
+        } else if (client.marcaBlanca) {
+          // Reportes de marca blanca: nunca se publican sin contraseña.
+          console.error(`  ⚠ ${client.slug}: falta la contraseña, no se publica`);
+          continue;
         } else {
           // Todavía no se cargó el secret: se sigue publicando como antes para no
           // dejar al cliente sin reporte. Apenas exista el secret pasa a cifrado.

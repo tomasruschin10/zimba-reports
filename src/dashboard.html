@@ -782,7 +782,7 @@ function render(){
       <tbody>${DATA.pendientes.map(p=>`<tr><td style="text-align:left">${escH(p.cuenta)}</td><td style="text-align:left">${escH(p.tema)}</td><td style="text-align:left">${escH(p.detalle)}</td></tr>`).join("")}</tbody>
     </table></div>`:""}
 
-    <footer>Zimba Digital · se actualiza varias veces por día</footer>`;
+    <footer>${DATA.marcaBlanca?"Se actualiza todos los días":"Zimba Digital · se actualiza varias veces por día"}</footer>`;
 
   attachCharts();
 }

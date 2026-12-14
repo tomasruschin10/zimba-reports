@@ -108,8 +108,12 @@ async function leerMeta(acc, conMensajes) {
 let googleSesion;
 async function leerGoogle(g) {
   const cid = String(g.customerId).replace(/-/g, "");
-  if (!googleSesion) { const c = creds(); googleSesion = { c, token: await getAccessToken(c) }; }
-  const { c, token } = googleSesion;
+  let c, token;
+  if (g.authProfile) { c = creds(g); token = await getAccessToken(c); } // cuenta fuera del MCC (mail personal)
+  else {
+    if (!googleSesion) { const c0 = creds(); googleSesion = { c: c0, token: await getAccessToken(c0) }; }
+    ({ c, token } = googleSesion);
+  }
   const [cust] = await runQuery(c, token, cid, "SELECT customer.status, customer.currency_code, customer.descriptive_name FROM customer");
   const filas = await runQuery(c, token, cid, `
     SELECT segments.date, metrics.cost_micros, metrics.conversions

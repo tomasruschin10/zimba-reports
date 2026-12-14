@@ -519,5 +519,23 @@
     ],
     "semanal": true,
     "ventas": []
+  },
+  {
+    "slug": "anakata",
+    "name": "Anakata",
+    "usdRate": 1350,
+    "passwordEnv": "REPORTE_PASS_ANAKATA",
+    "marcaBlanca": true,
+    "sources": {
+      "google": [
+        {
+          "enabled": true,
+          "customerId": "2654145752",
+          "label": "Google Ads",
+          "mode": "sales",
+          "authProfile": "personal"
+        }
+      ]
+    }
   }
 ]

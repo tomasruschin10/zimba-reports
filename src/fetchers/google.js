@@ -10,13 +10,27 @@
 // El customerId de cada cliente va en clients.json (sources.google.customerId).
 // ─────────────────────────────────────────────
 
-export function creds() {
+// Cuentas que NO están bajo el MCC de Zimba (ej. Anakata, a la que Tomás entra con su mail
+// personal): clients.json → google.authProfile = "personal". Se usa el refresh token de ese mail,
+// guardado en el runner (~/.gads_refresh_<perfil>, lo crea el workflow "Google Ads · autorizar"),
+// y la cuenta se lee directo (login-customer-id = la propia cuenta), sin pasar por el MCC.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+export function creds(config = {}) {
+  const prof = String(config.authProfile || "").replace(/[^a-z0-9-]/gi, "");
+  let profToken = "";
+  if (prof) {
+    try { profToken = fs.readFileSync(path.join(os.homedir(), `.gads_refresh_${prof}`), "utf8").trim(); } catch {}
+    if (!profToken) throw new Error(`Falta autorizar el perfil de Google Ads "${prof}" (workflow Google Ads · autorizar)`);
+  }
   const c = {
     developerToken: process.env.GOOGLE_ADS_DEVELOPER_TOKEN,
     clientId: process.env.GOOGLE_ADS_CLIENT_ID,
     clientSecret: process.env.GOOGLE_ADS_CLIENT_SECRET,
-    refreshToken: process.env.GOOGLE_ADS_REFRESH_TOKEN,
-    loginCustomerId: (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID || "").replace(/-/g, ""),
+    refreshToken: profToken || process.env.GOOGLE_ADS_REFRESH_TOKEN,
+    loginCustomerId: (prof ? (config.loginCustomerId || config.customerId || "") : (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID || "")).replace(/-/g, ""),
     version: process.env.GOOGLE_ADS_API_VERSION || "v24",
   };
   const missing = Object.entries(c).filter(([k, v]) => !v && k !== "version").map(([k]) => k);
@@ -83,7 +97,7 @@ const CHANNEL_LABELS = {
 export async function fetchGoogleAll(config, since, until) {
   const customerId = (config.customerId || "").replace(/-/g, "");
   if (!customerId) throw new Error("Falta sources.google.customerId en clients.json");
-  const c = creds();
+  const c = creds(config);
   const accessToken = await getAccessToken(c);
   const range = `WHERE segments.date BETWEEN '${since}' AND '${until}'`;
 
