@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { webcrypto as crypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { fetchMetaCampaignDaily, fetchMetaAdDaily, fetchMetaDemographics, fetchMetaDevices, fetchMetaThumbnails, metaDiag, metaProbe, fetchMetaAdsetDaily, fetchMetaStatuses, registrarTokenMeta } from "./fetchers/meta.js";
+import { fetchMetaCampaignDaily, fetchMetaAdDaily, fetchMetaDemographics, fetchMetaDevices, fetchMetaThumbnails, metaDiag, metaProbe, fetchMetaAdsetDaily, fetchMetaStatuses, registrarTokenMeta, resolverConversiones, registrarMsgs, registrarEmbudo } from "./fetchers/meta.js";
 import { fetchGoogleAll } from "./fetchers/google.js";
 import { fetchGa4, applyGa4 } from "./fetchers/ga4.js";
 import { fetchTiktokCampaignDaily, fetchTiktokAdDaily } from "./fetchers/tiktok.js";
@@ -92,6 +92,9 @@ async function buildClient(client) {
   for (const acc of meta?.accounts || []) {
     try {
       registrarTokenMeta(acc.id, acc.tokenEnv);
+      if (acc.leadNames) acc.leadTypes = (await resolverConversiones(acc.id, acc.leadNames)) || acc.leadTypes;
+      if (acc.msgNames || acc.msgTypes) registrarMsgs(acc.id, (await resolverConversiones(acc.id, acc.msgNames)) || acc.msgTypes);
+      if (acc.embudo) registrarEmbudo(acc.id, await resolverConversiones(acc.id, acc.atcNames));
       // Cuenta en dólares (ej. Terres): las filas llevan cur:"USD" y el dashboard convierte al sumar.
       const curTag = acc.currency === "USD" ? { cur: "USD" } : {};
       let camps = await fetchMetaCampaignDaily({ adAccountId: acc.id, leadTypes: acc.leadTypes }, since, until);
@@ -312,6 +315,8 @@ async function buildClient(client) {
     marcaBlanca: !!client.marcaBlanca,
     monedaUnica: client.monedaUnica || "",
     leadLabel: client.leadLabel || "",
+    msgLabel: client.msgLabel || "",
+    funnel: !!client.funnel,
     semanalNota: client.semanalNota || "",
     ventas: Array.isArray(client.ventas) ? client.ventas : [],
   };

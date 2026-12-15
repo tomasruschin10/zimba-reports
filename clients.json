@@ -542,12 +542,36 @@
             "id": "act_2189058662034292",
             "label": "Meta Ads",
             "mode": "leads",
-            "tokenEnv": "META_TOKEN_ANAKATA"
+            "tokenEnv": "META_TOKEN_ANAKATA",
+            "leadNames": [
+              "Booking Request"
+            ],
+            "msgNames": [
+              "Initiate Checkout"
+            ],
+            "msgTypes": [
+              [
+                "offsite_conversion.fb_pixel_initiate_checkout",
+                "omni_initiated_checkout"
+              ]
+            ],
+            "leadTypes": [
+              [
+                "offsite_conversion.fb_pixel_lead",
+                "offsite_conversion.fb_pixel_submit_application"
+              ]
+            ],
+            "embudo": true,
+            "atcNames": [
+              "Add to cart"
+            ]
           }
         ]
       }
     },
     "leadLabel": "Booking requests",
-    "monedaUnica": "USD"
+    "monedaUnica": "USD",
+    "msgLabel": "Checkout iniciado",
+    "funnel": true
   }
 ]

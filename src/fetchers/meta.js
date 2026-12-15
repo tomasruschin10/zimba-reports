@@ -102,6 +102,40 @@ export function registrarTokenMeta(adAccountId, tokenEnv) {
   if (!t) throw new Error(`Falta el secret ${tokenEnv}`);
   TOKENS.set(String(adAccountId).replace(/^act_/, ""), t);
 }
+// Segunda métrica por cuenta (clients.json → meta[].msgNames, ej. Anakata: "Initiate Checkout"
+// en vez de mensajes). Se resuelve por nombre de conversión personalizada al arrancar.
+const MSGS = new Map();
+function pickMsgs(arr, adAccountId) {
+  const t = MSGS.get(String(adAccountId || "").replace(/^act_/, ""));
+  return t ? pickLeads(arr, t) : pickAction(arr, MSG_TYPE);
+}
+// Busca las conversiones personalizadas de la cuenta por nombre y devuelve sus action_type.
+export async function resolverConversiones(adAccountId, nombres) {
+  if (!nombres || !nombres.length) return null;
+  const { token, version } = base(adAccountId);
+  const id = String(adAccountId).startsWith("act_") ? adAccountId : `act_${adAccountId}`;
+  const url = new URL(`https://graph.facebook.com/${version}/${id}/customconversions`);
+  url.searchParams.set("fields", "id,name"); url.searchParams.set("limit", "200"); url.searchParams.set("access_token", token);
+  const lista = await fetchAll(url.toString());
+  console.log(`    conversiones personalizadas: ${lista.map((c) => c.name).join(" · ") || "ninguna"}`);
+  const tipos = [];
+  for (const n of nombres) {
+    const hits = lista.filter((c) => String(c.name).toLowerCase().includes(String(n).toLowerCase()));
+    if (!hits.length) console.warn(`    ⚠ no encontré la conversión "${n}"`);
+    for (const h of hits) tipos.push(`offsite_conversion.custom.${h.id}`);
+  }
+  return tipos.length ? tipos : null;
+}
+// Embudo (clients.json → meta[].embudo, ej. Anakata): link clicks, landing page views y add to cart.
+const ATCS = new Map(); const EMBUDO = new Set();
+export function registrarEmbudo(adAccountId, atcTipos) { const k = String(adAccountId).replace(/^act_/, ""); EMBUDO.add(k); if (atcTipos) ATCS.set(k, atcTipos); }
+function embudo(r, adAccountId) {
+  const k = String(adAccountId || "").replace(/^act_/, "");
+  if (!EMBUDO.has(k)) return {};
+  return { linkClicks: Number(r.inline_link_clicks) || 0, lpv: pickAction(r.actions, "landing_page_view"),
+    atc: pickLeads(r.actions, ATCS.get(k) || [["offsite_conversion.fb_pixel_add_to_cart", "omni_add_to_cart", "add_to_cart"]]) };
+}
+export function registrarMsgs(adAccountId, tipos) { if (tipos) MSGS.set(String(adAccountId).replace(/^act_/, ""), tipos); }
 function base(adAccountId) {
   const token = TOKENS.get(String(adAccountId || "").replace(/^act_/, "")) || process.env.META_ACCESS_TOKEN;
   const version = process.env.META_API_VERSION || "v25.0";
@@ -215,7 +249,7 @@ export async function fetchMetaCampaignDaily({ adAccountId, leadTypes }, since, 
     level: "campaign",
     time_increment: "1",
     time_range: JSON.stringify({ since, until }),
-    fields: "campaign_name,spend,impressions,clicks,actions,action_values",
+    fields: "campaign_name,spend,impressions,clicks,inline_link_clicks,actions,action_values",
     limit: "500",
   }, { token, version, adAccountId });
   if (process.env.DEBUG_ACTIONS && String(adAccountId).includes(process.env.DEBUG_ACTIONS)) {
@@ -227,7 +261,7 @@ export async function fetchMetaCampaignDaily({ adAccountId, leadTypes }, since, 
     date: r.date_start, campaign_name: r.campaign_name,
     spend: Number(r.spend) || 0, impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0,
     purchases: pickPurchase(r.actions), revenue: pickPurchase(r.action_values),
-    leads: pickLeads(r.actions, leadTypes), messages: pickAction(r.actions, MSG_TYPE),
+    leads: pickLeads(r.actions, leadTypes), messages: pickMsgs(r.actions, adAccountId), ...embudo(r, adAccountId),
   }));
 }
 
@@ -237,14 +271,14 @@ export async function fetchMetaAdDaily({ adAccountId, leadTypes }, since, until)
     level: "ad",
     time_increment: "1",
     time_range: JSON.stringify({ since, until }),
-    fields: "ad_name,adset_name,campaign_name,spend,impressions,clicks,actions,action_values",
+    fields: "ad_name,adset_name,campaign_name,spend,impressions,clicks,inline_link_clicks,actions,action_values",
     limit: "500",
   }, { token, version, adAccountId });
   return rows.map((r) => ({
     date: r.date_start, ad_name: r.ad_name, adset_name: r.adset_name || "", campaign_name: r.campaign_name || "",
     spend: Number(r.spend) || 0, impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0,
     purchases: pickPurchase(r.actions), revenue: pickPurchase(r.action_values),
-    leads: pickLeads(r.actions, leadTypes), messages: pickAction(r.actions, MSG_TYPE),
+    leads: pickLeads(r.actions, leadTypes), messages: pickMsgs(r.actions, adAccountId), ...embudo(r, adAccountId),
   }));
 }
 
@@ -263,7 +297,7 @@ export async function fetchMetaDemographics({ adAccountId, leadTypes }, since, u
     date: r.date_start, age: r.age, gender: r.gender,
     impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0,
     spend: Number(r.spend) || 0, purchases: pickPurchase(r.actions), revenue: pickPurchase(r.action_values),
-    leads: pickLeads(r.actions, leadTypes), messages: pickAction(r.actions, MSG_TYPE),
+    leads: pickLeads(r.actions, leadTypes), messages: pickMsgs(r.actions, adAccountId), ...embudo(r, adAccountId),
   }));
 }
 
@@ -282,7 +316,7 @@ export async function fetchMetaDevices({ adAccountId, leadTypes }, since, until)
     date: r.date_start, device: r.impression_device,
     impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0,
     spend: Number(r.spend) || 0, purchases: pickPurchase(r.actions), revenue: pickPurchase(r.action_values),
-    leads: pickLeads(r.actions, leadTypes), messages: pickAction(r.actions, MSG_TYPE),
+    leads: pickLeads(r.actions, leadTypes), messages: pickMsgs(r.actions, adAccountId), ...embudo(r, adAccountId),
   }));
 }
 
@@ -328,14 +362,14 @@ export async function fetchMetaAdsetDaily({ adAccountId, leadTypes }, since, unt
     level: "adset",
     time_increment: "1",
     time_range: JSON.stringify({ since, until }),
-    fields: "adset_name,campaign_name,spend,impressions,clicks,actions,action_values",
+    fields: "adset_name,campaign_name,spend,impressions,clicks,inline_link_clicks,actions,action_values",
     limit: "500",
   }, { token, version, adAccountId });
   return rows.map((r) => ({
     date: r.date_start, campaign_name: r.campaign_name, adset_name: r.adset_name,
     spend: Number(r.spend) || 0, impressions: Number(r.impressions) || 0, clicks: Number(r.clicks) || 0,
     purchases: pickPurchase(r.actions), revenue: pickPurchase(r.action_values),
-    leads: pickLeads(r.actions, leadTypes), messages: pickAction(r.actions, MSG_TYPE),
+    leads: pickLeads(r.actions, leadTypes), messages: pickMsgs(r.actions, adAccountId), ...embudo(r, adAccountId),
   }));
 }
 export async function fetchMetaStatuses({ adAccountId }) {

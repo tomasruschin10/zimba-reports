@@ -170,9 +170,9 @@ function derive(a){
     costPerLead:leads>0?spend/leads:0, costPerMsg:messages>0?spend/messages:0};
 }
 function sumRows(rows){
-  const a={spend:0,revenue:0,purchases:0,clicks:0,impressions:0,leads:0,messages:0};
-  for(const r of rows){a.spend+=toView(r.spend,r.cur);a.revenue+=toView(r.revenue,r.cur);a.purchases+=r.purchases;a.clicks+=r.clicks;a.impressions+=r.impressions;a.leads+=(r.leads||0);a.messages+=(r.messages||0);}
-  return derive(a);
+  const a={spend:0,revenue:0,purchases:0,clicks:0,impressions:0,leads:0,messages:0,linkClicks:0,lpv:0,atc:0};
+  for(const r of rows){a.spend+=toView(r.spend,r.cur);a.revenue+=toView(r.revenue,r.cur);a.purchases+=r.purchases;a.clicks+=r.clicks;a.impressions+=r.impressions;a.leads+=(r.leads||0);a.messages+=(r.messages||0);a.linkClicks+=(r.linkClicks??r.clicks??0);a.lpv+=(r.lpv||0);a.atc+=(r.atc||0);}
+  const o=derive(a);o.linkClicks=a.linkClicks;o.lpv=a.lpv;o.atc=a.atc;o.linkCtr=a.impressions>0?a.linkClicks/a.impressions*100:0;return o;
 }
 const inRange=(d,f,t)=>d>=f&&d<=t;
 // filtro respeta cuenta+campaña+rango. En "Todas" incluye solo cuentas de venta.
@@ -266,7 +266,7 @@ function weeklyTable(mode){
     const t=sumRows(filt(DATA.campaignRows,ymd(ini),ymd(fin)));
     weeks.push({label:`${fmtD(ini)} – ${fmtD(fin)}`,actual:i===0,t});
   }
-  const soloForm=mode==="leads"&&DATA.campaignRows.some(r=>acctOk(r)&&(r.leads||0)>0)&&!DATA.campaignRows.some(r=>acctOk(r)&&(r.messages||0)>0);
+  const soloForm=mode==="leads"&&(DATA.funnel||DATA.campaignRows.some(r=>acctOk(r)&&(r.leads||0)>0)&&!DATA.campaignRows.some(r=>acctOk(r)&&(r.messages||0)>0));
   const cols=soloForm
     ?[{h:"Inversión",f:t=>money(t.spend)},{h:"Leads",k:"leads",dir:1,f:t=>num(t.leads)},{h:"Costo/lead",k:"costPerLead",dir:-1,f:t=>t.leads>0?money(t.costPerLead):"—"},{h:"CTR",f:t=>dec(t.ctr,1)+"%"}]
     :mode==="leads"
@@ -515,7 +515,7 @@ function render(){
     // Cada campaña se clasifica por lo que trajo en toda la historia del reporte: solo forms → su
     // inversión va a forms; solo mensajes → a mensajes; mixta → se reparte en proporción; sin
     // resultados aún → a forms (o a mensajes si la cuenta no tiene forms).
-    if(hasForm&&hasMsg){
+    if(hasForm&&hasMsg&&!DATA.funnel){
       const mix=new Map();
       for(const r of DATA.campaignRows){if(!acctOk(r))continue;const k=r.account+"|"+r.campaign_name;const o=mix.get(k)||{l:0,m:0};o.l+=r.leads||0;o.m+=r.messages||0;mix.set(k,o);}
       const partir=(rows,tot)=>{let sL=0,sM=0;for(const r of rows){const o=mix.get(r.account+"|"+r.campaign_name)||{l:0,m:0};const sp=toView(r.spend,r.cur);const f=o.l+o.m>0?o.l/(o.l+o.m):1;sL+=sp*f;sM+=sp*(1-f);}
@@ -572,6 +572,25 @@ function render(){
     creHead=`<th></th>${th("Creativo","name",sortCre,"sortByCre","left")}${th("Campaña","campaign",sortCre,"sortByCre","left")}${th("Inversión","spend",sortCre,"sortByCre")}${hasMsg?th("Mensajes","messages",sortCre,"sortByCre")+th("Costo/msj","costPerMsg",sortCre,"sortByCre"):""}${hasForm?th("Leads","leads",sortCre,"sortByCre"):""}${!hasMsg?th("Costo/lead","costPerLead",sortCre,"sortByCre"):""}${th("CTR","ctr",sortCre,"sortByCre")}`;
     creBody=cre.map(c=>{const tn=mx>mn?(c[mk]-mn)/(mx-mn):1;const th2=(DATA.thumbnails&&DATA.thumbnails[c.name])?`<img src="${DATA.thumbnails[c.name]}" style="width:40px;height:40px;object-fit:cover;border-radius:6px;display:block" loading="lazy">`:`<div style="width:40px;height:40px;border-radius:6px;background:var(--surface-2)"></div>`;return `<tr style="background:${heatColor(tn)}"><td style="width:52px">${th2}</td><td>${c.name}</td><td style="text-align:left;color:var(--muted);font-size:13px">${c.campaign}</td><td>${money(c.spend)}</td>${hasMsg?`<td style="font-weight:600">${num(c.messages)}</td><td>${c.messages>0?money(c.costPerMsg):"—"}</td>`:""}${hasForm?`<td${hasMsg?"":' style="font-weight:600"'}>${num(c.leads)}</td>`:""}${!hasMsg?`<td>${c.leads>0?money(c.costPerLead):"—"}</td>`:""}<td>${dec(c.ctr,1)}%</td></tr>`;}).join("");
     demoMetric=hasMsg?"messages":"leads";demoTitle=hasMsg?"Mensajes por audiencia":"Leads por audiencia";
+    // Embudo (clients.json → "funnel", ej. Anakata): tablas de campaña y creativo con todo el recorrido.
+    if(DATA.funnel){
+      const soloG=isGoogleAcct(account);
+      const cols=[["Inversión","spend",money,0],["Impresiones","impressions",num,0],["CTR","linkCtr",(v)=>dec(v,2)+"%",0],["Link clicks","linkClicks",num,0],
+        ["Landing page views","lpv",num,1],["Add to cart","atc",num,1],["Checkout iniciado","messages",num,1],["Booking requests","leads",num,0],["Costo/Booking","costPerLead",(v)=>v>0?money(v):"—",0]].filter(c=>!(soloG&&c[3]));
+      const celda=(x,c)=>c[3]&&x.g?'<td style="color:var(--faint)">—</td>':`<td${c[1]==="leads"?' style="font-weight:600"':""}>${c[2](x[c[1]]||0)}</td>`;
+      const cAll2=DATA.campaignRows.filter(r=>acctOk(r)&&brandOk(r)&&activeOk(r)&&inRange(r.date,R.from,R.to));
+      const byF=sortRows([...groupBy(cAll2,"campaign_name").entries()].map(([name,rows])=>({name,g:rows.every(r=>isGoogleAcct(r.account)),...sumRows(rows)})),sortCamp);
+      campHead=th("Campaña","name",sortCamp,"sortByCamp","left")+cols.map(c=>th(c[0],c[1],sortCamp,"sortByCamp")).join("");
+      campBody=byF.map(x=>`<tr${campaign===x.name?` style="background:${TH.hi}"`:''}><td>${x.name}</td>${cols.map(c=>celda(x,c)).join("")}</tr>`).join("");
+      const tt={...t,linkCtr:t.impressions>0?(t.linkClicks||0)/t.impressions*100:0,g:false};
+      campFoot=`<td>Total</td>${cols.map(c=>`<td>${c[2](tt[c[1]]||0)}</td>`).join("")}`;
+      const creF=sortRows([...groupBy(aRows,"ad_name").entries()].map(([name,rows])=>({name,campaign:rows[0].campaign_name,g:false,...sumRows(rows)})).filter(c=>c.spend>0),sortCre).slice(0,15);
+      const vv=creF.map(c=>c.leads);const lo=Math.min(...vv,0),hi=Math.max(...vv,1);
+      const colsA=cols.filter(c=>!c[3]||true);
+      creHead=`<th></th>${th("Creativo","name",sortCre,"sortByCre","left")}${th("Campaña","campaign",sortCre,"sortByCre","left")}`+colsA.map(c=>th(c[0],c[1],sortCre,"sortByCre")).join("");
+      creBody=creF.map(c=>{const tn=hi>lo?(c.leads-lo)/(hi-lo):1;const im=(DATA.thumbnails&&DATA.thumbnails[c.name])?`<img src="${DATA.thumbnails[c.name]}" style="width:40px;height:40px;object-fit:cover;border-radius:6px;display:block" loading="lazy">`:`<div style="width:40px;height:40px;border-radius:6px;background:var(--surface-2)"></div>`;
+        return `<tr style="background:${heatColor(tn)}"><td style="width:52px">${im}</td><td>${c.name}</td><td style="text-align:left;color:var(--muted);font-size:13px">${c.campaign}</td>${colsA.map(k=>celda(c,k)).join("")}</tr>`;}).join("");
+    }
   } else {
     kpis=[
       {l:"ROAS",v:dec(t.roas),cls:roasCls(t.roas),c:t.roas,p:tPrev.roas,dir:1},
@@ -793,13 +812,15 @@ function render(){
 
     <footer>${DATA.marcaBlanca?"Se actualiza todos los días":"Zimba Digital · se actualiza varias veces por día"}</footer>`;
 
-  if(DATA.leadLabel)renombrarLeads(DATA.leadLabel);
+  if(DATA.leadLabel||DATA.msgLabel)renombrarLeads(DATA.leadLabel,DATA.msgLabel);
   attachCharts();
 }
 // clients.json → "leadLabel" (ej. Anakata: "Booking requests"): cambia "Leads" por el nombre que usa el cliente.
-function renombrarLeads(lbl){
+function renombrarLeads(lbl,mlbl){
   const w=document.createTreeWalker(document.getElementById("app"),NodeFilter.SHOW_TEXT);let n;
-  while((n=w.nextNode())){const t=n.nodeValue;if(!/lead/i.test(t))continue;
+  while((n=w.nextNode())){let t=n.nodeValue;
+    if(mlbl&&/mensaje/i.test(t)){t=t.replace(/Costo\s*\/\s*mensaje/gi,"Costo/"+mlbl).replace(/Costo por mensaje/gi,"Costo por "+mlbl).replace(/\bMensajes\b/g,mlbl).replace(/\bmensajes\b/g,mlbl).replace(/\bMensaje\b/g,mlbl).replace(/\bmensaje\b/g,mlbl);n.nodeValue=t;}
+    if(!lbl||!/lead/i.test(t))continue;
     n.nodeValue=t.replace(/Costo\s*\/\s*lead/g,"Costo/"+lbl.replace(/s$/,"")).replace(/Costo por lead/g,"Costo por "+lbl.replace(/s$/,"")).replace(/\bLeads\b/g,lbl).replace(/\bleads\b/g,lbl).replace(/\bLead\b/g,lbl.replace(/s$/,""));}
 }
 
