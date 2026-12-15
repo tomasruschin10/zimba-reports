@@ -632,6 +632,10 @@ function render(){
   const adsRev=(()=>{let s=0;for(const r of DATA.campaignRows){if((DATA.accountModes[r.account]||"sales")==="sales"&&inRange(r.date,R.from,R.to))s+=toView(r.revenue,r.cur);}return s;})();
   const adsPur=(()=>{let s=0;for(const r of DATA.campaignRows){if((DATA.accountModes[r.account]||"sales")==="sales"&&inRange(r.date,R.from,R.to))s+=r.purchases;}return s;})();
   const cobertura=hasTN&&tnSum.revenue>0?(adsRev/tnSum.revenue)*100:0;
+  // ROI real: todo lo que facturó la tienda dividido toda la inversión en ads (Meta + Google, todas las cuentas).
+  const totalSpend=(()=>{let t=0;for(const r of DATA.campaignRows){if(inRange(r.date,R.from,R.to))t+=toView(r.spend,r.cur);}return t;})();
+  const salesSpend=(()=>{let t=0;for(const r of DATA.campaignRows){if((DATA.accountModes[r.account]||"sales")==="sales"&&inRange(r.date,R.from,R.to))t+=toView(r.spend,r.cur);}return t;})();
+  const roiReal=hasTN&&totalSpend>0?tnSum.revenue/totalSpend:0;
 
   // ── Toda la tienda según GA4 (facturación por fuente, último clic) ──
   const g4Bucket=src=>{const x=(src||"").toLowerCase();
@@ -681,6 +685,37 @@ function render(){
     ${currency==="USD"?`<div class="aviso" style="margin-top:14px">Valores convertidos a <b>USD</b> a un tipo de cambio de <b>$${num(usdRate)}</b> (editable arriba). Es una conversión de referencia con la cotización de hoy: montos de fechas pasadas no reflejan el dólar de ese día.</div>`:""}
     <p class="eyebrow">Resumen <span style="font-weight:400;color:var(--faint);font-size:12px">· ${mode==="leads"?(hasForm?(hasMsg?"leads y mensajes":"leads"):"mensajes"):(DATA.revenueSource==="ga4"?"venta según Analytics":"venta")} · vs período anterior</span></p>
     <div class="grid">${kpiCards}</div>
+
+    ${hasTN?`
+    <div class="tnhead"><p class="eyebrow" style="margin:0">Tienda online <span style="font-weight:400;color:var(--faint);font-size:12px">· ventas reales del ecommerce (Tienda Nube)</span></p></div>
+
+    <div class="grid">
+      ${kpi("Facturación real","tienda",money(tnSum.revenue),deltaBadge(tnSum.revenue,tnPrev.revenue,1))}
+      ${kpi("Órdenes pagadas","tienda",num(tnSum.orders),deltaBadge(tnSum.orders,tnPrev.orders,1))}
+      ${kpi("Ticket promedio","tienda",money(tnSum.ticket),deltaBadge(tnSum.ticket,tnPrev.ticket,1))}
+      ${kpi("ROI real","facturación ÷ inversión total",totalSpend>0?dec(roiReal,1)+"x":"—","")}
+      ${kpi("Unidades vendidas","tienda",num(tnSum.units),"")}
+    </div>
+
+    <div class="cruce">
+      <div class="cruce-t">Ads vs ventas reales</div>
+      <div class="cruce-b">
+        <div class="cruce-i"><span class="cruce-l">Los ads dicen que generaron</span><span class="cruce-v">${money(adsRev)} <span class="cruce-s">· ${num(adsPur)} compras</span></span></div>
+        <div class="cruce-i"><span class="cruce-l">La tienda realmente facturó</span><span class="cruce-v">${money(tnSum.revenue)} <span class="cruce-s">· ${num(tnSum.orders)} órdenes</span></span></div>
+        <div class="cruce-i"><span class="cruce-l">ROAS según los ads</span><span class="cruce-v">${salesSpend>0?dec(adsRev/salesSpend,1)+"x":"—"}</span></div>
+        <div class="cruce-i"><span class="cruce-l">ROI real del negocio <span class="cruce-s">· facturación de la tienda ÷ inversión total en ads</span></span><span class="cruce-v ${roiReal>=3?"cok":roiReal>=1.5?"cama":"crojo"}">${totalSpend>0?dec(roiReal,1)+"x":"—"}</span></div>
+        <div class="cruce-i"><span class="cruce-l">Cobertura de atribución</span><span class="cruce-v ${cobertura>=90?"cok":cobertura>=60?"cama":"crojo"}">${dec(cobertura,0)}%</span></div>
+      </div>
+      <div class="cruce-n">${cobertura<80?`Los ads solo explican el ${dec(cobertura,0)}% de la facturación. Puede haber ventas no atribuidas (tráfico directo, orgánico) o pérdida de señal en la medición.`:`Buena cobertura: los ads explican la mayor parte de la facturación.`}</div>
+    </div>
+
+    ${tnLost&&tnLost.orders>0?`
+    <div class="perdidas">
+      <div class="perd-t">⚠ Órdenes no concretadas</div>
+      <div class="perd-v">${num(tnLost.orders)} órdenes · ${money(tnLost.revenue)}</div>
+      <div class="perd-n">Gente que llegó al final del checkout y no pagó (pendientes, canceladas, vencidas). Es plata que ya convertiste y se está perdiendo en el último paso.</div>
+    </div>`:""}
+    `:""}
 
     ${g4HTML}
 
@@ -732,32 +767,6 @@ function render(){
     </div>`:""}
 
     ${hasTN?`
-    <div class="tnhead"><p class="eyebrow" style="margin:0">Tienda online <span style="font-weight:400;color:var(--faint);font-size:12px">· ventas reales del ecommerce (Tienda Nube)</span></p></div>
-
-    <div class="grid">
-      ${kpi("Facturación real","tienda",money(tnSum.revenue),deltaBadge(tnSum.revenue,tnPrev.revenue,1))}
-      ${kpi("Órdenes pagadas","tienda",num(tnSum.orders),deltaBadge(tnSum.orders,tnPrev.orders,1))}
-      ${kpi("Ticket promedio","tienda",money(tnSum.ticket),deltaBadge(tnSum.ticket,tnPrev.ticket,1))}
-      ${kpi("Unidades vendidas","tienda",num(tnSum.units),"")}
-    </div>
-
-    <div class="cruce">
-      <div class="cruce-t">Ads vs ventas reales</div>
-      <div class="cruce-b">
-        <div class="cruce-i"><span class="cruce-l">Los ads dicen que generaron</span><span class="cruce-v">${money(adsRev)} <span class="cruce-s">· ${num(adsPur)} compras</span></span></div>
-        <div class="cruce-i"><span class="cruce-l">La tienda realmente facturó</span><span class="cruce-v">${money(tnSum.revenue)} <span class="cruce-s">· ${num(tnSum.orders)} órdenes</span></span></div>
-        <div class="cruce-i"><span class="cruce-l">Cobertura de atribución</span><span class="cruce-v ${cobertura>=90?"cok":cobertura>=60?"cama":"crojo"}">${dec(cobertura,0)}%</span></div>
-      </div>
-      <div class="cruce-n">${cobertura<80?`Los ads solo explican el ${dec(cobertura,0)}% de la facturación. Puede haber ventas no atribuidas (tráfico directo, orgánico) o pérdida de señal en la medición.`:`Buena cobertura: los ads explican la mayor parte de la facturación.`}</div>
-    </div>
-
-    ${tnLost&&tnLost.orders>0?`
-    <div class="perdidas">
-      <div class="perd-t">⚠ Órdenes no concretadas</div>
-      <div class="perd-v">${num(tnLost.orders)} órdenes · ${money(tnLost.revenue)}</div>
-      <div class="perd-n">Gente que llegó al final del checkout y no pagó (pendientes, canceladas, vencidas). Es plata que ya convertiste y se está perdiendo en el último paso.</div>
-    </div>`:""}
-
     ${tnPayAgg.length?`<p class="eyebrow">Métodos de pago <span style="font-weight:400;color:var(--faint);font-size:12px">· dónde se concreta y dónde se pierde</span></p>
     <div class="tblcard scroll"><table>
       <thead><tr><th style="text-align:left">Método</th><th>Pagadas</th><th>Facturado</th><th>No concretadas</th><th>Perdido</th><th>Tasa de éxito</th></tr></thead>
