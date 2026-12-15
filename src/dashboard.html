@@ -482,8 +482,8 @@ function render(){
       cmpOpts.map(o=>`<option value="${o.k}" ${compare===o.k?"selected":""}>${o.l}</option>`).join("")+`</select>`+
     (compare!=="none"?`<span style="font-size:12px;color:${sinPrev?"var(--neg)":"var(--faint)"}">${sinPrev?"⚠ sin datos":R.pf+" → "+R.pt}</span>`:"")+
     `<span class="sep"></span>`+
-    `<select onchange="setCurrency(this.value)" title="Moneda"><option value="ARS" ${currency==="ARS"?"selected":""}>ARS $</option><option value="USD" ${currency==="USD"?"selected":""}>USD $</option></select>`+
-    (currency==="USD"?`<span style="font-size:12px;color:var(--faint)">1 USD =</span><input type="number" id="usdRateInput" class="dt" style="width:88px" value="${usdRate}" min="1" oninput="setRate(this.value)"><span style="font-size:12px;color:var(--faint)">ARS</span>`:"")+
+    (DATA.monedaUnica?`<span style="font-size:12px;color:var(--faint)">Valores en USD</span>`:`<select onchange="setCurrency(this.value)" title="Moneda"><option value="ARS" ${currency==="ARS"?"selected":""}>ARS $</option><option value="USD" ${currency==="USD"?"selected":""}>USD $</option></select>`)+
+    (currency==="USD"&&!DATA.monedaUnica?`<span style="font-size:12px;color:var(--faint)">1 USD =</span><input type="number" id="usdRateInput" class="dt" style="width:88px" value="${usdRate}" min="1" oninput="setRate(this.value)"><span style="font-size:12px;color:var(--faint)">ARS</span>`:"")+
     `</div>`;
 
   // Sello del header: fechas en castellano y "actualizado hoy/ayer a las HH:MM".
@@ -910,6 +910,7 @@ function arrancar(d){
     // guardó uno para este cliente, ese pisa al default.
     let guardado=0;try{guardado=Number(localStorage.getItem("zimba_usd_"+slug));}catch(e){}
     usdRate=guardado>0?guardado:(Number(DATA.usdRate)>0?Number(DATA.usdRate):1000);
+    if(DATA.monedaUnica){usdRate=1;currency="USD";} // cliente que opera todo en dólares (ej. Anakata): sin selector ni conversión
     if(DATA.defaultCurrency==="USD")currency="USD"; // clientes que reportan en dólares (ej. Terres)
     // Con una sola cuenta (ej. Jufre, solo leads) o sin cuentas de venta, "Todas"
     // quedaría vacío: arrancamos directo en la primera cuenta.

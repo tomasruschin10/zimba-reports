@@ -523,7 +523,7 @@
   {
     "slug": "anakata",
     "name": "Anakata",
-    "usdRate": 1350,
+    "usdRate": 1,
     "passwordEnv": "REPORTE_PASS_ANAKATA",
     "marcaBlanca": true,
     "sources": {
@@ -535,8 +535,19 @@
           "mode": "leads",
           "authProfile": "ersonal"
         }
-      ]
+      ],
+      "meta": {
+        "accounts": [
+          {
+            "id": "act_2189058662034292",
+            "label": "Meta Ads",
+            "mode": "leads",
+            "tokenEnv": "META_TOKEN_ANAKATA"
+          }
+        ]
+      }
     },
-    "leadLabel": "Booking requests"
+    "leadLabel": "Booking requests",
+    "monedaUnica": "USD"
   }
 ]

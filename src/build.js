@@ -310,6 +310,7 @@ async function buildClient(client) {
     pendientes: Array.isArray(client.pendientes) ? client.pendientes : [],
     semanal: !!client.semanal,
     marcaBlanca: !!client.marcaBlanca,
+    monedaUnica: client.monedaUnica || "",
     leadLabel: client.leadLabel || "",
     semanalNota: client.semanalNota || "",
     ventas: Array.isArray(client.ventas) ? client.ventas : [],
