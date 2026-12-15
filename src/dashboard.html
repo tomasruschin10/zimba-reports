@@ -693,7 +693,7 @@ function render(){
       ${kpi("Facturación real","tienda",money(tnSum.revenue),deltaBadge(tnSum.revenue,tnPrev.revenue,1))}
       ${kpi("Órdenes pagadas","tienda",num(tnSum.orders),deltaBadge(tnSum.orders,tnPrev.orders,1))}
       ${kpi("Ticket promedio","tienda",money(tnSum.ticket),deltaBadge(tnSum.ticket,tnPrev.ticket,1))}
-      ${kpi("ROI real","facturación ÷ inversión total",totalSpend>0?dec(roiReal,1)+"x":"—","")}
+      ${kpi("ROI real","tienda",totalSpend>0?dec(roiReal,1)+"x":"—","")}
       ${kpi("Unidades vendidas","tienda",num(tnSum.units),"")}
     </div>
 
