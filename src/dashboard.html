@@ -878,10 +878,10 @@ function semanalHTML(){
   const pend=DATA.pendientes||[];
   return `
     <p class="eyebrow">1 · Performance general ${sub("leads y ventas de Google + Meta según UnoMotos, por semana (lunes a domingo) · % vs semana anterior")}</p>
-    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Semana</th><th>Leads según UnoMotos</th><th>Ventas</th><th>Inversión</th><th>Costo por lead</th><th>Costo por venta</th><th>Leads según plataformas</th></tr></thead><tbody>${genBody}</tbody></table></div>
+    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Semana</th><th>Leads según UnoMotos</th><th>Ventas según UnoMotos</th><th>Inversión</th><th>Costo por lead</th><th>Costo por venta</th><th>Leads según plataformas</th></tr></thead><tbody>${genBody}</tbody></table></div>
     <div class="aviso" style="margin-top:10px">${escH(DATA.semanalNota||"Las plataformas cuentan cada contacto (formulario, WhatsApp, llamada). Las ventas y los leads que llegan a su sistema los carga el cliente: así unificamos los números y vemos qué campaña trae ventas, no solo contactos.")}</div>
     <p class="eyebrow">2 · Por plataforma ${sub(`${U.label} vs ${A.label}`)}</p>
-    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Plataforma</th><th>Inversión</th><th>Leads según UnoMotos</th><th>Costo por lead</th><th>Ventas</th><th>Costo por venta</th><th>Leads según plataforma</th><th>Costo por lead según plataforma</th></tr></thead><tbody>${platBody}</tbody></table></div>
+    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Plataforma</th><th>Inversión</th><th>Leads según UnoMotos</th><th>Costo por lead</th><th>Ventas según UnoMotos</th><th>Costo por venta</th><th>Leads según plataforma</th><th>Costo por lead según plataforma</th></tr></thead><tbody>${platBody}</tbody></table></div>
     <p class="eyebrow">3 · Google Ads por campaña ${sub(`${U.label} · % vs semana anterior`)}</p>
     ${(()=>{const L=porCamp(isG);const top=L.slice(0,15);const rest=L.length-top.length;return campTbl(top,true)+(rest>0?`<div style="font-size:12px;color:var(--faint);margin-top:6px">Las 15 campañas con más inversión. Hay ${rest} más con menos inversión: se ven abajo, en Por campaña.</div>`:"");})()}
     <p class="eyebrow" style="margin-top:14px">Cambios en Google Ads</p>${cambiosDe(true)}
