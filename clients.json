@@ -518,7 +518,99 @@
       }
     ],
     "semanal": true,
-    "ventas": []
+    "ventas": [
+      {
+        "semana": "2026-11-02",
+        "google": {
+          "leads": 1023,
+          "ventas": 34
+        },
+        "meta": {
+          "leads": 736,
+          "ventas": 6
+        },
+        "leadsCliente": 1759,
+        "ventas": 40,
+        "totalContactos": 3084,
+        "totalVentas": 172
+      },
+      {
+        "semana": "2026-11-09",
+        "google": {
+          "leads": 1055,
+          "ventas": 16
+        },
+        "meta": {
+          "leads": 851,
+          "ventas": 6
+        },
+        "leadsCliente": 1906,
+        "ventas": 22,
+        "totalContactos": 3192,
+        "totalVentas": 133
+      },
+      {
+        "semana": "2026-11-16",
+        "google": {
+          "leads": 1090,
+          "ventas": 14
+        },
+        "meta": {
+          "leads": 860,
+          "ventas": 16
+        },
+        "leadsCliente": 1950,
+        "ventas": 30,
+        "totalContactos": 3345,
+        "totalVentas": 154
+      },
+      {
+        "semana": "2026-11-23",
+        "google": {
+          "leads": 1020,
+          "ventas": 17
+        },
+        "meta": {
+          "leads": 862,
+          "ventas": 3
+        },
+        "leadsCliente": 1882,
+        "ventas": 20,
+        "totalContactos": 3230,
+        "totalVentas": 154
+      },
+      {
+        "semana": "2026-11-30",
+        "google": {
+          "leads": 1056,
+          "ventas": 17
+        },
+        "meta": {
+          "leads": 832,
+          "ventas": 5
+        },
+        "leadsCliente": 1888,
+        "ventas": 22,
+        "totalContactos": 3291,
+        "totalVentas": 148
+      },
+      {
+        "semana": "2026-12-07",
+        "google": {
+          "leads": 1009,
+          "ventas": 14
+        },
+        "meta": {
+          "leads": 802,
+          "ventas": 6
+        },
+        "leadsCliente": 1811,
+        "ventas": 20,
+        "totalContactos": 3101,
+        "totalVentas": 118
+      }
+    ],
+    "semanalNota": "Leads y ventas según UnoMotos: contactos que llegaron a su sistema (WhatsApp) desde Google Ads y Meta Ads, y las reservas de esos contactos, tomados de su panel. El costo por lead y por venta se calcula con esos números. “Leads según plataformas” es lo que reportan Google y Meta: Google incluye formularios de crédito y por eso da más."
   },
   {
     "slug": "anakata",

@@ -844,17 +844,26 @@ function semanalHTML(){
   const vv=(x)=>x==null||x===""?`<span style="color:var(--faint)">—</span>`:num(x);
   // 1. Performance general
   const gen=W.map(w=>{const t=agg(rowsIn(w));const v=vent(w);return {...w,...t,ventas:v.ventas,leadsCli:v.leadsCliente};});
+  const cplOf=(w)=>{const l=w.leadsCli!=null?w.leadsCli:w.leads;return l>0?w.spend/l:0;};
   const genBody=gen.map((w,i)=>{const p=gen[i+1];return `<tr><td>${w.label}</td>
+    <td>${vv(w.leadsCli)}${p&&w.leadsCli!=null&&p.leadsCli!=null?dl(w.leadsCli,p.leadsCli,1):""}</td>
     <td>${vv(w.ventas)}${p&&w.ventas!=null&&p.ventas!=null?dl(w.ventas,p.ventas,1):""}</td>
-    <td>${vv(w.leadsCli)}</td>
-    <td>${num(w.leads)}${p?dl(w.leads,p.leads,1):""}</td>
     <td>${money(w.spend)}${p?dl(w.spend,p.spend,0):""}</td>
-    <td>${w.leads>0?money(w.cpl):"—"}${p?dl(w.cpl,p.cpl,-1):""}</td>
-    <td>${w.ventas>0?money(w.spend/w.ventas):`<span style="color:var(--faint)">—</span>`}</td></tr>`;}).join("");
+    <td>${cplOf(w)>0?money(cplOf(w)):"—"}${p&&cplOf(p)>0?dl(cplOf(w),cplOf(p),-1):""}</td>
+    <td>${w.ventas>0?money(w.spend/w.ventas):`<span style="color:var(--faint)">—</span>`}${p&&w.ventas>0&&p.ventas>0?dl(w.spend/w.ventas,p.spend/p.ventas,-1):""}</td>
+    <td style="color:var(--muted)">${num(w.leads)}</td></tr>`;}).join("");
   // 2. Plataformas: última semana vs anterior
   const [U,A]=W;
-  const plat=[["Google Ads",isG],["Meta Ads",(r)=>!isG(r)]].map(([n,f])=>({n,c:agg(rowsIn(U,f)),p:agg(rowsIn(A,f))}));
-  const platBody=plat.map(x=>`<tr><td>${x.n}</td><td>${money(x.c.spend)}${dl(x.c.spend,x.p.spend,0)}</td><td>${num(x.c.leads)}${dl(x.c.leads,x.p.leads,1)}</td><td>${x.c.leads>0?money(x.c.cpl):"—"}${dl(x.c.cpl,x.p.cpl,-1)}</td></tr>`).join("");
+  const vU=vent(U),vA=vent(A);
+  const plat=[["Google Ads",isG,"google"],["Meta Ads",(r)=>!isG(r),"meta"]].map(([n,f,k])=>({n,c:agg(rowsIn(U,f)),p:agg(rowsIn(A,f)),vc:vU[k]||{},vp:vA[k]||{}}));
+  const cpx=(sp,n)=>n>0?sp/n:0;
+  const platBody=plat.map(x=>{const lc=x.vc.leads,lp=x.vp.leads,vc=x.vc.ventas,vp=x.vp.ventas;return `<tr><td>${x.n}</td>
+    <td>${money(x.c.spend)}${dl(x.c.spend,x.p.spend,0)}</td>
+    <td>${vv(lc)}${lc!=null&&lp!=null?dl(lc,lp,1):""}</td>
+    <td>${lc>0?money(cpx(x.c.spend,lc)):"—"}${lc>0&&lp>0?dl(cpx(x.c.spend,lc),cpx(x.p.spend,lp),-1):""}</td>
+    <td>${vv(vc)}${vc!=null&&vp!=null?dl(vc,vp,1):""}</td>
+    <td>${vc>0?money(cpx(x.c.spend,vc)):"—"}${vc>0&&vp>0?dl(cpx(x.c.spend,vc),cpx(x.p.spend,vp),-1):""}</td>
+    <td style="color:var(--muted)">${num(x.c.leads)}</td></tr>`;}).join("");
   // 3/4. Por campaña
   const porCamp=(f)=>{const m=new Map();
     for(const [k,w] of [["c",U],["p",A]])for(const r of rowsIn(w,f)){const key=r.account+"|"+r.campaign_name;if(!m.has(key))m.set(key,{name:r.campaign_name,acc:r.account,c:[],p:[]});m.get(key)[k].push(r);}
@@ -867,11 +876,11 @@ function semanalHTML(){
   const sub=(t)=>`<span style="font-weight:400;color:var(--faint);font-size:12px">· ${t}</span>`;
   const pend=DATA.pendientes||[];
   return `
-    <p class="eyebrow">1 · Performance general ${sub("ventas, leads y costo por lead por semana (lunes a domingo) · % vs semana anterior")}</p>
-    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Semana</th><th>Ventas</th><th>Leads según UnoMotos</th><th>Leads según plataformas</th><th>Inversión</th><th>Costo por lead</th><th>Costo por venta</th></tr></thead><tbody>${genBody}</tbody></table></div>
+    <p class="eyebrow">1 · Performance general ${sub("leads y ventas de Google + Meta según UnoMotos, por semana (lunes a domingo) · % vs semana anterior")}</p>
+    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Semana</th><th>Leads según UnoMotos</th><th>Ventas</th><th>Inversión</th><th>Costo por lead</th><th>Costo por venta</th><th>Leads según plataformas</th></tr></thead><tbody>${genBody}</tbody></table></div>
     <div class="aviso" style="margin-top:10px">${escH(DATA.semanalNota||"Las plataformas cuentan cada contacto (formulario, WhatsApp, llamada). Las ventas y los leads que llegan a su sistema los carga el cliente: así unificamos los números y vemos qué campaña trae ventas, no solo contactos.")}</div>
     <p class="eyebrow">2 · Por plataforma ${sub(`${U.label} vs ${A.label}`)}</p>
-    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Plataforma</th><th>Inversión</th><th>Leads</th><th>Costo por lead</th></tr></thead><tbody>${platBody}</tbody></table></div>
+    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Plataforma</th><th>Inversión</th><th>Leads según UnoMotos</th><th>Costo por lead</th><th>Ventas</th><th>Costo por venta</th><th>Leads según plataforma</th></tr></thead><tbody>${platBody}</tbody></table></div>
     <p class="eyebrow">3 · Google Ads por campaña ${sub(`${U.label} · % vs semana anterior`)}</p>
     ${(()=>{const L=porCamp(isG);const top=L.slice(0,15);const rest=L.length-top.length;return campTbl(top,true)+(rest>0?`<div style="font-size:12px;color:var(--faint);margin-top:6px">Las 15 campañas con más inversión. Hay ${rest} más con menos inversión: se ven abajo, en Por campaña.</div>`:"");})()}
     <p class="eyebrow" style="margin-top:14px">Cambios en Google Ads</p>${cambiosDe(true)}
