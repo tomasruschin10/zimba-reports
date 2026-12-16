@@ -294,16 +294,6 @@
               [
                 "offsite_conversion.fb_pixel_lead"
               ]
-            ],
-            "msgTypes": [
-              [
-                "onsite_conversion.messaging_conversation_started_7d"
-              ],
-              [
-                "offsite_conversion.fb_pixel_contact",
-                "contact_total",
-                "contact"
-              ]
             ]
           }
         ]
