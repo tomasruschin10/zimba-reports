@@ -863,7 +863,8 @@ function semanalHTML(){
     <td>${lc>0?money(cpx(x.c.spend,lc)):"—"}${lc>0&&lp>0?dl(cpx(x.c.spend,lc),cpx(x.p.spend,lp),-1):""}</td>
     <td>${vv(vc)}${vc!=null&&vp!=null?dl(vc,vp,1):""}</td>
     <td>${vc>0?money(cpx(x.c.spend,vc)):"—"}${vc>0&&vp>0?dl(cpx(x.c.spend,vc),cpx(x.p.spend,vp),-1):""}</td>
-    <td style="color:var(--muted)">${num(x.c.leads)}</td></tr>`;}).join("");
+    <td style="color:var(--muted)">${num(x.c.leads)}</td>
+    <td style="color:var(--muted)">${x.c.leads>0?money(x.c.cpl):"—"}</td></tr>`;}).join("");
   // 3/4. Por campaña
   const porCamp=(f)=>{const m=new Map();
     for(const [k,w] of [["c",U],["p",A]])for(const r of rowsIn(w,f)){const key=r.account+"|"+r.campaign_name;if(!m.has(key))m.set(key,{name:r.campaign_name,acc:r.account,c:[],p:[]});m.get(key)[k].push(r);}
@@ -880,7 +881,7 @@ function semanalHTML(){
     <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Semana</th><th>Leads según UnoMotos</th><th>Ventas</th><th>Inversión</th><th>Costo por lead</th><th>Costo por venta</th><th>Leads según plataformas</th></tr></thead><tbody>${genBody}</tbody></table></div>
     <div class="aviso" style="margin-top:10px">${escH(DATA.semanalNota||"Las plataformas cuentan cada contacto (formulario, WhatsApp, llamada). Las ventas y los leads que llegan a su sistema los carga el cliente: así unificamos los números y vemos qué campaña trae ventas, no solo contactos.")}</div>
     <p class="eyebrow">2 · Por plataforma ${sub(`${U.label} vs ${A.label}`)}</p>
-    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Plataforma</th><th>Inversión</th><th>Leads según UnoMotos</th><th>Costo por lead</th><th>Ventas</th><th>Costo por venta</th><th>Leads según plataforma</th></tr></thead><tbody>${platBody}</tbody></table></div>
+    <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Plataforma</th><th>Inversión</th><th>Leads según UnoMotos</th><th>Costo por lead</th><th>Ventas</th><th>Costo por venta</th><th>Leads según plataforma</th><th>Costo por lead según plataforma</th></tr></thead><tbody>${platBody}</tbody></table></div>
     <p class="eyebrow">3 · Google Ads por campaña ${sub(`${U.label} · % vs semana anterior`)}</p>
     ${(()=>{const L=porCamp(isG);const top=L.slice(0,15);const rest=L.length-top.length;return campTbl(top,true)+(rest>0?`<div style="font-size:12px;color:var(--faint);margin-top:6px">Las 15 campañas con más inversión. Hay ${rest} más con menos inversión: se ven abajo, en Por campaña.</div>`:"");})()}
     <p class="eyebrow" style="margin-top:14px">Cambios en Google Ads</p>${cambiosDe(true)}
