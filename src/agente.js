@@ -261,7 +261,9 @@ async function main() {
     console.log(`  ✓ ${cfg.slug}: ${analisis.estado} — ${analisis.titular}`);
   }
 
-  const payload = { generado: new Date().toISOString(), dia: HOY, periodo: { ultimos7: U7, semanaAnterior: P7 }, modelo: usarIA ? MODEL : null, clientes };
+  // Servidor de decisiones compartidas (lo instala setup-agente-server.yml).
+  const api = process.env.AGENTE_API_URL || (await readFile(join(dirname(DIR), "api_url"), "utf8").catch(() => "")).trim();
+  const payload = { generado: new Date().toISOString(), dia: HOY, api: api || null, periodo: { ultimos7: U7, semanaAnterior: P7 }, modelo: usarIA ? MODEL : null, clientes };
   if (usarIA) console.log(`  · tokens: ${tokens.input} de entrada, ${tokens.output} de salida`);
 
   // Historial en el servidor (sin cifrar, fuera de public/).

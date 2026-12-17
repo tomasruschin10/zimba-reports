@@ -71,10 +71,26 @@ const num=(n)=>n==null?"–":Math.round(n).toLocaleString("es-AR");
 const esc=(s)=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fecha=(ymd)=>{const[y,m,d]=ymd.split("-");return `${+d}/${+m}`;};
 
-// Lo que se hizo con cada propuesta queda guardado en este navegador.
+// Lo que se hizo con cada propuesta: compartido en el servidor del agente
+// (DATA.api). Si no está disponible, queda en este navegador.
 const KEY="zimba_agente_decisiones";
-const dec=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){return{}}};
-function decidir(id,v){const o=dec(); if(o[id]===v) delete o[id]; else o[id]=v; try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){} render();}
+let DEC={}, CLAVE="", COMPARTIDO=false;
+const local=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){return{}}};
+const dec=()=>DEC;
+function quien(){let q="";try{q=localStorage.getItem("zimba_quien")||""}catch(e){}
+  if(!q){q=(prompt("¿Tu nombre? (para que el equipo vea quién lo marcó)")||"").trim().slice(0,40); try{localStorage.setItem("zimba_quien",q)}catch(e){}} return q;}
+async function cargarDecisiones(){
+  if(DATA.api){try{const r=await fetch(DATA.api+"/decisiones",{headers:{"X-Clave":CLAVE}}); if(r.ok){DEC=await r.json();COMPARTIDO=true;return;}}catch(e){}}
+  DEC=Object.fromEntries(Object.entries(local()).map(([k,v])=>[k,typeof v==="string"?{v}:v])); COMPARTIDO=false;
+}
+async function decidir(id,v){
+  const nuevo=DEC[id]?.v===v?"":v;
+  if(COMPARTIDO){try{const r=await fetch(DATA.api+"/decisiones",{method:"POST",headers:{"Content-Type":"application/json","X-Clave":CLAVE},body:JSON.stringify({id,v:nuevo,quien:nuevo?quien():""})});
+    if(r.ok){DEC=await r.json();render();return;}}catch(e){} alert("No se pudo guardar en el servidor, probá de nuevo."); return;}
+  if(nuevo) DEC[id]={v:nuevo}; else delete DEC[id];
+  try{localStorage.setItem(KEY,JSON.stringify(DEC))}catch(e){} render();
+}
+setInterval(async()=>{if(DATA&&COMPARTIDO){await cargarDecisiones();render();}},60000);
 
 async function decryptJSON(enc,password){
   const b64=(s)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -89,9 +105,9 @@ async function tryLogin(pwIn){
   try{
     const res=await fetch("./data/agente.enc.json",{cache:"no-store"});
     if(!res.ok) throw new Error("no-file");
-    DATA=await decryptJSON(await res.json(),pw);
+    DATA=await decryptJSON(await res.json(),pw); CLAVE=pw;
     try{sessionStorage.setItem("zimba_pw",pw)}catch(e){}
-    render();
+    await cargarDecisiones(); render();
   }catch(e){ if(err) err.textContent=e.message==="no-file"?"Todavía no hay análisis publicado.":"Clave incorrecta."; }
 }
 document.addEventListener("keydown",(e)=>{if(e.key==="Enter"&&document.getElementById("pw"))tryLogin();});
@@ -111,12 +127,12 @@ function tablaCuentas(c){
 
 function card(c){
   const d=dec();
-  const props=(c.propuestas||[]).map((p,i)=>{const id=`${DATA.dia}|${c.slug}|${i}`, st=d[id]||"";
+  const props=(c.propuestas||[]).map((p,i)=>{const id=`${DATA.dia}|${c.slug}|${i}`, x=d[id]||{}, st=x.v||"";
     return `<div class="prop ${st}"><div class="acc">${esc(p.accion)}<span class="imp">${esc(p.impacto||"")}</span></div>
       <div class="meta">${esc(p.donde)} · ${esc(p.por_que)}</div>
       <div class="btns"><button class="btn ${st==="hecho"?"ok":""}" onclick="event.stopPropagation();decidir('${id}','hecho')">✓ Hecho</button>
       <button class="btn" onclick="event.stopPropagation();decidir('${id}','descartado')">Descartar</button>
-      ${st?`<span class="estado">${st==="hecho"?"Marcado como hecho":"Descartado"}</span>`:""}</div></div>`;}).join("");
+      ${st?`<span class="estado">${st==="hecho"?"Hecho":"Descartado"}${x.quien?` por ${esc(x.quien)}`:""}${x.at?` · ${new Date(x.at).toLocaleString("es-AR",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"})}`:""}</span>`:""}</div></div>`;}).join("");
   return `<div class="card ${c.estado}" id="c-${c.slug}">
     <div class="top" onclick="this.parentNode.classList.toggle('open')"><div><div class="name">${esc(c.nombre)}</div><div class="tit">${esc(c.titular)}</div></div><span class="badge ${c.estado}">${ICON[c.estado]}</span></div>
     <div class="body">
@@ -141,7 +157,7 @@ function render(){
         .map(([k,l])=>`<span class="chip ${filtro===k?"on":""}" onclick="filtro='${k}';render()">${l}</span>`).join("")}
     </div>
     ${vis.map(card).join("")||`<p class="estado">Nada en esta categoría.</p>`}
-    <p class="foot">El agente solo lee las cuentas y propone; no cambia nada. ${DATA.modelo?"Análisis con IA.":"Análisis con reglas fijas (sin IA)."} Lo que marques como hecho o descartado queda guardado en este navegador.</p>`;
+    <p class="foot">El agente solo lee las cuentas y propone; no cambia nada. ${DATA.modelo?"Análisis con IA.":"Análisis con reglas fijas (sin IA)."} ${COMPARTIDO?"Lo que marques como hecho o descartado lo ve todo el equipo.":"Lo que marques como hecho o descartado queda guardado en este navegador."}</p>`;
   cs.filter(c=>c.estado==="urgente").forEach(c=>document.getElementById("c-"+c.slug)?.classList.add("open"));
 }
 </script>

@@ -1,0 +1,90 @@
+name: Instalar servidor del agente (decisiones compartidas)
+# Deja corriendo en el droplet src/decisiones-server.js (systemd) detrás de Caddy
+# con HTTPS en <ip>.sslip.io. Idempotente: correrlo de nuevo actualiza el código.
+# El resultado (sin claves) queda en la rama diag-agente.
+on:
+  push:
+    branches: [main]
+    paths: [src/decisiones-server.js, .github/workflows/setup-agente-server.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  setup:
+    runs-on: [self-hosted, zimba]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instalar
+        env:
+          AGENCIA_PASSWORD: ${{ secrets.AGENCIA_PASSWORD }}
+        run: |
+          set -u
+          LOG=/tmp/agente-setup.txt; : > $LOG
+          say(){ echo "$*" | tee -a $LOG; }
+          IP=$(curl -s --max-time 5 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address || curl -s --max-time 5 https://api.ipify.org)
+          HOST="$(echo "$IP" | tr . -).sslip.io"
+          say "ip=$IP host=$HOST"
+
+          # Servidor de decisiones
+          install -d -m 755 /opt/zimba-agente
+          cp src/decisiones-server.js /opt/zimba-agente/
+          cp "$(command -v node)" /opt/zimba-agente/node
+          umask 077
+          printf 'AGENCIA_PASSWORD=%s\nAGENTE_HOME=/root/.zimba-agente\n' "$AGENCIA_PASSWORD" > /etc/zimba-agente.env
+          umask 022
+          cat > /etc/systemd/system/zimba-decisiones.service <<UNIT
+          [Unit]
+          Description=Zimba agente - decisiones compartidas
+          After=network.target
+          [Service]
+          EnvironmentFile=/etc/zimba-agente.env
+          ExecStart=/opt/zimba-agente/node /opt/zimba-agente/decisiones-server.js
+          Restart=always
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+          systemctl daemon-reload
+          systemctl enable zimba-decisiones >/dev/null 2>&1
+          systemctl restart zimba-decisiones
+          sleep 2
+          say "local: $(curl -s http://127.0.0.1:8787/salud)"
+
+          # ¿Hay algo usando 80/443 que no sea Caddy?
+          OCUP=$(ss -ltnp '( sport = :80 or sport = :443 )' | grep -v caddy | tail -n +2 || true)
+          if [ -n "$OCUP" ]; then say "PUERTOS OCUPADOS, no instalo Caddy:"; say "$OCUP"; else
+            if [ ! -x /usr/local/bin/caddy ]; then
+              curl -sL https://github.com/caddyserver/caddy/releases/download/v2.8.4/caddy_2.8.4_linux_amd64.tar.gz | tar -xz -C /tmp caddy
+              install -m 755 /tmp/caddy /usr/local/bin/caddy
+            fi
+            install -d /etc/caddy /var/lib/caddy
+            printf '%s {\n  reverse_proxy 127.0.0.1:8787\n}\n' "$HOST" > /etc/caddy/Caddyfile
+            cat > /etc/systemd/system/caddy.service <<UNIT
+          [Unit]
+          Description=Caddy
+          After=network.target
+          [Service]
+          Environment=XDG_DATA_HOME=/var/lib/caddy
+          ExecStart=/usr/local/bin/caddy run --config /etc/caddy/Caddyfile
+          ExecReload=/usr/local/bin/caddy reload --config /etc/caddy/Caddyfile
+          Restart=always
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+            if command -v ufw >/dev/null && ufw status | grep -q active; then ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; say "ufw: 80/443 abiertos"; fi
+            systemctl daemon-reload; systemctl enable caddy >/dev/null 2>&1; systemctl restart caddy
+            sleep 20
+            say "https: $(curl -s --max-time 20 https://$HOST/salud || echo FALLO)"
+            say "$(journalctl -u caddy -n 8 --no-pager 2>&1 | cut -c1-220)"
+          fi
+          install -d -m 700 /root/.zimba-agente
+          echo "https://$HOST" > /root/.zimba-agente/api_url
+          say "api_url=https://$HOST"
+      - name: Publicar resultado (sin claves) en diag-agente
+        if: always()
+        run: |
+          cd /tmp && rm -rf ra && mkdir ra && cd ra && git init -q && cp /tmp/agente-setup.txt res.txt 2>/dev/null || echo "sin log" > res.txt
+          git -c user.name=bot -c user.email=bot@x add . && git -c user.name=bot -c user.email=bot@x commit -qm res \
+            && git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" HEAD:refs/heads/diag-agente
