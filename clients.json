@@ -625,7 +625,18 @@
           "customerId": "2654145752",
           "label": "Google Ads",
           "mode": "leads",
-          "authProfile": "ersonal"
+          "authProfile": "ersonal",
+          "convNames": {
+            "leads": [
+              "booking"
+            ],
+            "messages": [
+              "checkout"
+            ],
+            "quotes": [
+              "quote"
+            ]
+          }
         }
       ],
       "meta": {
@@ -656,7 +667,11 @@
             "embudo": true,
             "atcNames": [
               "Add to cart"
-            ]
+            ],
+            "quoteNames": [
+              "Anakata - Quote"
+            ],
+            "objetivos": true
           }
         ]
       }

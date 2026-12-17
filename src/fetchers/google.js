@@ -141,7 +141,41 @@ export async function fetchGoogleAll(config, since, until) {
     ...met(r.metrics),
   }));
 
-  return { campaigns, adGroups, keywords };
+  // 4) Opcional (clients.json → google[].convNames, ej. Anakata): separa las conversiones por
+  //    acción (booking / checkout / quote) en vez de usar el total de "Conversiones".
+  //    convNames = { leads: ["booking"], messages: ["checkout"], quotes: ["quote"] } (texto contenido en el nombre).
+  let convActions = [];
+  let cvRows = null;
+  if (config.convNames) {
+    try {
+      cvRows = await runQuery(c, accessToken, customerId, `
+        SELECT campaign.name, segments.date, segments.conversion_action_name, metrics.all_conversions
+        FROM campaign ${range}`);
+    } catch (e) { console.warn(`  google conversiones por acción: ${e.message}`); }
+  }
+  if (cvRows) {
+    const idx = new Map(campaigns.map((r) => [r.campaign_name + "|" + r.date, r]));
+    for (const r of campaigns) { r.leads = 0; r.messages = 0; r.quotes = 0; }
+    for (const r of cvRows) {
+      const nombre = r.segments?.conversionActionName || "";
+      const v = Number(r.metrics?.allConversions) || 0;
+      convActions.push(nombre);
+      const fila = idx.get((r.campaign?.name || "(sin nombre)") + "|" + r.segments?.date);
+      if (!fila || !v) continue;
+      const n = nombre.toLowerCase();
+      for (const campo of ["leads", "messages", "quotes"]) {
+        if ((config.convNames[campo] || []).some((x) => n.includes(String(x).toLowerCase()))) { fila[campo] += v; break; }
+      }
+    }
+    convActions = [...new Set(convActions)];
+    // Si ninguna acción coincide con "leads" (nombre distinto al esperado), los leads siguen siendo
+    // las conversiones principales de siempre, así el reporte no queda en 0.
+    const hayLeads = convActions.some((n) => (config.convNames.leads || []).some((x) => n.toLowerCase().includes(String(x).toLowerCase())));
+    for (const r of campaigns) { r.convSplit = true; if (!hayLeads) r.leads = r.purchases; }
+    console.log(`  google conversiones: ${convActions.join(" · ")}`);
+  }
+
+  return { campaigns, adGroups, keywords, convActions };
 }
 
 // Compat: la función vieja sigue existiendo por si algo la usa.

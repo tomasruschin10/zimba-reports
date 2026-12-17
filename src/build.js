@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { webcrypto as crypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { fetchMetaCampaignDaily, fetchMetaAdDaily, fetchMetaDemographics, fetchMetaDevices, fetchMetaThumbnails, metaDiag, metaProbe, fetchMetaAdsetDaily, fetchMetaStatuses, registrarTokenMeta, resolverConversiones, registrarMsgs, registrarEmbudo } from "./fetchers/meta.js";
+import { fetchMetaCampaignDaily, fetchMetaAdDaily, fetchMetaDemographics, fetchMetaDevices, fetchMetaThumbnails, metaDiag, metaProbe, fetchMetaAdsetDaily, fetchMetaStatuses, registrarTokenMeta, resolverConversiones, registrarMsgs, registrarEmbudo, registrarQuotes, registrarObjetivos, fetchMetaReachWindows } from "./fetchers/meta.js";
 import { fetchGoogleAll } from "./fetchers/google.js";
 import { fetchGa4, applyGa4 } from "./fetchers/ga4.js";
 import { fetchTiktokCampaignDaily, fetchTiktokAdDaily } from "./fetchers/tiktok.js";
@@ -83,6 +83,8 @@ async function buildClient(client) {
   const adsetRows = [];       // {account, date, campaign_name, adset_name, ...} (solo cuentas con adsets:true)
   const status = {};          // {account: {campaigns:[{name,status,budget}], adsets:[...]}}
   let thumbnails = {};      // { ad_name: thumbnail_url }
+  const googleConvActions = {}; // { label: [nombres de acciones de conversión] } (para revisar el mapeo)
+  const reachWin = {};      // { label: { ventana: { campaign:{nombre:{reach,frequency}}, ad:{...} } } } (solo cuentas con objetivos)
   const accounts = [];
   const accountModes = {};
   const accountPlatforms = {}; // label → "google" (para reconocer cuentas de Google con cualquier nombre)
@@ -95,6 +97,8 @@ async function buildClient(client) {
       if (acc.leadNames) acc.leadTypes = (await resolverConversiones(acc.id, acc.leadNames)) || acc.leadTypes;
       if (acc.msgNames || acc.msgTypes) registrarMsgs(acc.id, (await resolverConversiones(acc.id, acc.msgNames)) || acc.msgTypes);
       if (acc.embudo) registrarEmbudo(acc.id, await resolverConversiones(acc.id, acc.atcNames));
+      if (acc.quoteNames || acc.quoteTypes) registrarQuotes(acc.id, (await resolverConversiones(acc.id, acc.quoteNames)) || acc.quoteTypes);
+      if (acc.objetivos) registrarObjetivos(acc.id);
       // Cuenta en dólares (ej. Terres): las filas llevan cur:"USD" y el dashboard convierte al sumar.
       const curTag = acc.currency === "USD" ? { cur: "USD" } : {};
       let camps = await fetchMetaCampaignDaily({ adAccountId: acc.id, leadTypes: acc.leadTypes }, since, until);
@@ -171,6 +175,11 @@ async function buildClient(client) {
         }
       }
 
+      // Alcance por ventana fija (mismas ventanas que los botones del reporte).
+      if (acc.objetivos) {
+        try { reachWin[acc.label] = await fetchMetaReachWindows({ adAccountId: acc.id }, ventanasFijas(until)); }
+        catch (e) { console.warn(`  alcance ${acc.label}: ${e.message}`); }
+      }
       console.log(`  ${client.slug}/${acc.label}: ${camps.length} campaña, ${ads.length} ad${adsDeRespaldo ? " (respaldo)" : ""}, ${demoRows.length} demo, ${deviceRows.length} device`);
     } catch (e) {
       console.warn(`  ✗ Meta ${client.slug}/${acc.label}: ${e.message} (se omite esta cuenta, sigue el resto)`);
@@ -187,15 +196,16 @@ async function buildClient(client) {
     if (!g?.enabled || !g.customerId) continue;
     const label = g.label || "Google";
     try {
-      const { campaigns, adGroups, keywords } = await fetchGoogleAll({ customerId: g.customerId, authProfile: g.authProfile, loginCustomerId: g.loginCustomerId }, since, until);
+      const { campaigns, adGroups, keywords, convActions } = await fetchGoogleAll({ customerId: g.customerId, authProfile: g.authProfile, loginCustomerId: g.loginCustomerId, convNames: g.convNames }, since, until);
       // Cuenta de Google en modo leads (ej. Terres): sus conversiones son leads, no compras.
-      const asLeads = (r) => (g.mode === "leads" ? { ...r, leads: r.purchases, purchases: 0, revenue: 0 } : r);
+      const asLeads = (r) => (g.mode === "leads" ? { ...r, leads: r.convSplit ? r.leads : r.purchases, purchases: 0, revenue: 0 } : r);
       for (const r of campaigns) campaignRows.push({ account: label, ...asLeads(r) });
       for (const r of adGroups) googleAdGroups.push({ account: label, ...asLeads(r) });
       for (const r of keywords) googleKeywords.push({ account: label, ...asLeads(r) });
       accounts.push(label);
       accountModes[label] = g.mode || "sales";
       accountPlatforms[label] = "google";
+      if (convActions?.length) googleConvActions[label] = convActions;
       console.log(`  ${client.slug}/${label}: ${campaigns.length} campaña, ${adGroups.length} adgroup, ${keywords.length} keyword (Google Ads)`);
     } catch (e) {
       console.warn(`  Google Ads ${label}: ${e.message}`);
@@ -317,9 +327,26 @@ async function buildClient(client) {
     leadLabel: client.leadLabel || "",
     msgLabel: client.msgLabel || "",
     funnel: !!client.funnel,
+    reachWin,
+    googleConvActions,
     semanalNota: client.semanalNota || "",
     ventas: Array.isArray(client.ventas) ? client.ventas : [],
   };
+}
+
+// Mismas ventanas que fixedRanges() del dashboard, contadas desde `hoy` (YYYY-MM-DD).
+function ventanasFijas(hoy) {
+  const t = new Date(hoy + "T12:00:00Z");
+  const f = (x) => x.toISOString().slice(0, 10);
+  const d = (n) => { const x = new Date(t); x.setUTCDate(x.getUTCDate() - n); return f(x); };
+  const y = t.getUTCFullYear(), m = t.getUTCMonth();
+  return [
+    { key: "hoy", since: hoy, until: hoy }, { key: "ayer", since: d(1), until: d(1) },
+    { key: "u3", since: d(2), until: hoy }, { key: "u7", since: d(6), until: hoy },
+    { key: "u15", since: d(14), until: hoy }, { key: "u30", since: d(29), until: hoy },
+    { key: "mes", since: f(new Date(Date.UTC(y, m, 1))), until: hoy },
+    { key: "mespasado", since: f(new Date(Date.UTC(y, m - 1, 1))), until: f(new Date(Date.UTC(y, m, 0))) },
+  ];
 }
 
 // Resumen para el panel de agencia: filas diarias por plataforma (solo cuentas
