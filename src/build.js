@@ -404,6 +404,12 @@ async function main() {
     try {
       const report = await buildClient(client);
       if (!report) continue;
+      // Copia sin cifrar para el agente analista (src/agente.js). Va a una carpeta
+      // del servidor FUERA de public/, así nunca se publica.
+      if (process.env.AGENTE_DIR) {
+        await mkdir(process.env.AGENTE_DIR, { recursive: true });
+        await writeFile(join(process.env.AGENTE_DIR, `${client.slug}.json`), JSON.stringify(report), "utf8");
+      }
       if (client.passwordEnv) {
         // Reporte privado: solo se publica encriptado con la contraseña del cliente.
         const pass = clientPass(client.slug);

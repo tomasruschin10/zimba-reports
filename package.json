@@ -8,7 +8,8 @@
   },
   "scripts": {
     "build": "node src/build.js",
-    "alerts": "node src/alerts.js"
+    "alerts": "node src/alerts.js",
+    "agente": "node src/agente.js"
   },
   "dependencies": {
     "nodemailer": "^6.9.16"

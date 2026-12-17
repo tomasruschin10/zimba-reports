@@ -50,7 +50,15 @@ jobs:
           REPORTE_PASS_UNOMOTOS: ${{ secrets.REPORTE_PASS_UNOMOTOS }}
           REPORTE_PASS_REINABATATA: ${{ secrets.REPORTE_PASS_REINABATATA }}
           DEBUG_ACTIONS: "570206403735750"
-        run: npm run build
+        run: AGENTE_DIR="$HOME/.zimba-agente/reportes" npm run build
+      - name: Agente analista (lee los reportes, propone, publica panel.html y avisa en Slack)
+        continue-on-error: true   # si falla, el reporte de los clientes se publica igual
+        env:
+          TZ: America/Argentina/Buenos_Aires
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AGENCIA_PASSWORD: ${{ secrets.AGENCIA_PASSWORD }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: AGENTE_DIR="$HOME/.zimba-agente/reportes" node src/agente.js
       - name: Sumar lo ya publicado (landings, alertas) y sacar datos sin cifrar
         run: |
           # Se publica sin historial (force_orphan), así no quedan versiones viejas

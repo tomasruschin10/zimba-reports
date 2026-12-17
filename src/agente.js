@@ -1,0 +1,282 @@
+// ─────────────────────────────────────────────
+// agente.js — agente analista de Zimba. Corre en el droplet justo después del
+// build de la mañana (workflow build.yml, paso "Agente analista").
+//
+// Qué hace, por cada cliente:
+//   1. Lee el reporte completo que dejó build.js en AGENTE_DIR (carpeta del
+//      servidor, fuera de public/: nunca se publica sin cifrar).
+//   2. Arma un resumen chico: últimos 7 días completos vs los 7 anteriores, por
+//      cuenta y por campaña, más ayer vs el promedio. Marca solo lo que se sale
+//      de lo normal (reglas fijas, sin IA).
+//   3. Si hay ANTHROPIC_API_KEY, le pasa ese resumen a Claude, que devuelve el
+//      estado del cliente, qué le llama la atención y qué haría (propuestas).
+//      La IA NO toca ninguna campaña: solo propone. Los cambios los aprueba y
+//      hace una persona.
+//   4. Publica todo cifrado con AGENCIA_PASSWORD en public/data/agente.enc.json,
+//      que se ve en reportes.zimba.com.ar/panel.html (misma clave que el panel
+//      de agencia).
+//   5. Manda un resumen corto al Slack de alertas (SLACK_WEBHOOK_URL) con el
+//      link al panel.
+//
+// Uso:  node src/agente.js            → corrida normal
+//       node src/agente.js --dry      → no manda Slack (sí genera el panel)
+//       node src/agente.js --sin-ia   → solo reglas fijas, sin llamar a Claude
+// ─────────────────────────────────────────────
+
+import { readFile, writeFile, mkdir, readdir, copyFile } from "node:fs/promises";
+import { join, dirname } from "node:path";
+import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const OUT = join(ROOT, "public");
+const TZ = "America/Argentina/Buenos_Aires";
+const ARGS = new Set(process.argv.slice(2));
+const DRY = ARGS.has("--dry");
+const SIN_IA = ARGS.has("--sin-ia");
+const DIR = process.env.AGENTE_DIR || join(homedir(), ".zimba-agente", "reportes");
+const HIST = join(dirname(DIR), "historial");
+const MODEL = process.env.AGENTE_MODEL || "claude-sonnet-5-5";
+const PANEL_URL = "https://reportes.zimba.com.ar/panel.html";
+const REPORT_BASE = "https://reportes.zimba.com.ar";
+
+// ── Fechas (hora Argentina) ─────────────────────────────────────────────────
+const ymdTZ = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+const addDays = (ymd, n) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const HOY = ymdTZ(new Date());
+const AYER = addDays(HOY, -1);
+const U7 = { desde: addDays(HOY, -7), hasta: AYER };              // últimos 7 días completos
+const P7 = { desde: addDays(HOY, -14), hasta: addDays(HOY, -8) };  // los 7 anteriores
+
+// ── Números ─────────────────────────────────────────────────────────────────
+const vacio = () => ({ spend: 0, revenue: 0, purchases: 0, leads: 0, messages: 0, clicks: 0, impressions: 0 });
+function sumar(acc, r) {
+  for (const k of Object.keys(acc)) acc[k] += Number(r[k]) || 0;
+  return acc;
+}
+const resultados = (a, modo) => (modo === "sales" ? a.purchases : a.leads + a.messages + a.purchases);
+const pct = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : a > 0 ? null : 0);
+const r2 = (n) => Math.round(n * 100) / 100;
+
+function metricas(a, modo) {
+  const res = resultados(a, modo);
+  return {
+    gasto: Math.round(a.spend),
+    resultados: Math.round(res),
+    costoPorResultado: res > 0 ? Math.round(a.spend / res) : null,
+    ...(modo === "sales" ? { ventas: Math.round(a.revenue), roas: a.spend > 0 ? r2(a.revenue / a.spend) : null } : {}),
+    ctr: a.impressions > 0 ? r2((a.clicks / a.impressions) * 100) : null,
+  };
+}
+function comparar(u, p) {
+  const out = { ...u, vsSemanaAnterior: {} };
+  for (const k of ["gasto", "resultados", "costoPorResultado", "roas"]) {
+    if (u[k] == null || p[k] == null) continue;
+    out.vsSemanaAnterior[k] = pct(u[k], p[k]);
+  }
+  return out;
+}
+const enRango = (r, { desde, hasta }) => r.date >= desde && r.date <= hasta;
+
+// ── Resumen de un cliente ───────────────────────────────────────────────────
+function resumir(rep) {
+  const plataforma = (acc) => (acc === "Google" || rep.accountPlatforms?.[acc] === "google" ? "Google"
+    : acc === "TikTok" ? "TikTok" : acc === "Pinterest" ? "Pinterest" : "Meta");
+  const cuentas = [];
+  const flags = [];
+
+  for (const acc of rep.accounts || []) {
+    const modo = rep.accountModes?.[acc] || "sales";
+    const filas = (rep.campaignRows || []).filter((r) => r.account === acc);
+    const u = filas.filter((r) => enRango(r, U7)).reduce(sumar, vacio());
+    const p = filas.filter((r) => enRango(r, P7)).reduce(sumar, vacio());
+    const ayer = filas.filter((r) => r.date === AYER).reduce(sumar, vacio());
+    const mu = metricas(u, modo), mp = metricas(p, modo);
+    const promDiaP = p.spend / 7;
+
+    // Campañas con gasto en los últimos 7 días, de mayor a menor.
+    const camps = new Map();
+    for (const r of filas) {
+      if (!enRango(r, U7) && !enRango(r, P7)) continue;
+      const k = r.campaign_name || "(sin nombre)";
+      if (!camps.has(k)) camps.set(k, { u: vacio(), p: vacio() });
+      sumar(enRango(r, U7) ? camps.get(k).u : camps.get(k).p, r);
+    }
+    const campanas = [...camps.entries()]
+      .map(([nombre, { u: cu, p: cp }]) => ({ nombre, ...comparar(metricas(cu, modo), metricas(cp, modo)) }))
+      .filter((c) => c.gasto > 0)
+      .sort((a, b) => b.gasto - a.gasto)
+      .slice(0, 10);
+
+    cuentas.push({
+      cuenta: acc, plataforma: plataforma(acc), modo: modo === "sales" ? "ventas" : "leads/mensajes",
+      ultimos7: comparar(mu, mp), ayer: metricas(ayer, modo), campanas,
+    });
+
+    // Reglas fijas: lo obvio, sin IA.
+    if (promDiaP > 0 && ayer.spend === 0) flags.push({ nivel: "urgente", texto: `${acc}: ayer no gastó nada (venía gastando ${Math.round(promDiaP)} por día).` });
+    if (mp.gasto > 0 && mu.gasto > mp.gasto * 1.5) flags.push({ nivel: "atencion", texto: `${acc}: el gasto subió ${pct(mu.gasto, mp.gasto)}% contra la semana anterior.` });
+    if (mp.costoPorResultado && mu.costoPorResultado && mu.costoPorResultado > mp.costoPorResultado * 1.4 && mu.gasto > 0)
+      flags.push({ nivel: "atencion", texto: `${acc}: el costo por resultado subió ${pct(mu.costoPorResultado, mp.costoPorResultado)}% (${mp.costoPorResultado} → ${mu.costoPorResultado}).` });
+    if (mu.gasto > 0 && mu.resultados === 0) flags.push({ nivel: "urgente", texto: `${acc}: gastó ${mu.gasto} en 7 días y no trajo resultados.` });
+    if (modo === "sales" && mp.roas && mu.roas != null && mu.roas < mp.roas * 0.7)
+      flags.push({ nivel: "atencion", texto: `${acc}: el ROAS bajó de ${mp.roas} a ${mu.roas}.` });
+    const cpr = mu.costoPorResultado || mp.costoPorResultado;
+    for (const c of campanas) {
+      if (cpr && c.resultados === 0 && c.gasto > cpr * 2)
+        flags.push({ nivel: "atencion", texto: `${acc} · «${c.nombre}»: gastó ${c.gasto} sin resultados (más del doble del costo por resultado de la cuenta).` });
+    }
+  }
+
+  // Tienda (ventas reales), si está conectada.
+  let tienda = null;
+  if (rep.tienda?.daily?.length) {
+    const t = (rng) => rep.tienda.daily.filter((r) => enRango(r, rng))
+      .reduce((a, r) => ({ ordenes: a.ordenes + (r.orders || 0), facturacion: a.facturacion + (r.revenue ?? r.total ?? 0) }), { ordenes: 0, facturacion: 0 });
+    const tu = t(U7), tp = t(P7);
+    tienda = { ultimos7: { ...tu, facturacion: Math.round(tu.facturacion) }, semanaAnterior: { ...tp, facturacion: Math.round(tp.facturacion) },
+      vsSemanaAnterior: { ordenes: pct(tu.ordenes, tp.ordenes), facturacion: pct(tu.facturacion, tp.facturacion) } };
+    if (tp.ordenes >= 10 && tu.ordenes < tp.ordenes * 0.7) flags.push({ nivel: "atencion", texto: `Tienda: las órdenes cayeron ${pct(tu.ordenes, tp.ordenes)}% contra la semana anterior.` });
+  }
+
+  return {
+    cliente: rep.client, slug: rep.slug, moneda: rep.monedaUnica || rep.defaultCurrency || "ARS",
+    periodo: { ultimos7: U7, semanaAnterior: P7, ayer: AYER },
+    cuentas, tienda,
+    cambiosRecientes: (rep.cambios || []).slice(-8),
+    pendientes: rep.pendientes || [],
+    flags,
+  };
+}
+
+// ── Claude ──────────────────────────────────────────────────────────────────
+const SISTEMA = `Sos el analista de performance de Zimba, una agencia de marketing digital argentina.
+Cada mañana revisás el resumen de las cuentas de un cliente y le decís al equipo qué mirar hoy.
+
+Reglas:
+- Español rioplatense, corto, concreto, sin jerga innecesaria. Cada frase con su número.
+- Usá SOLO los números del resumen. Nunca inventes datos, causas que no se ven ni benchmarks.
+- No confundas poco volumen con un problema: con pocos resultados (menos de ~10 por semana) un cambio de % no es concluyente; decilo.
+- Los últimos 1-2 días pueden estar incompletos (conversiones que llegan tarde).
+- Si hubo cambios recientes listados, tenelos en cuenta antes de concluir.
+- No tocás campañas: proponés. Cada propuesta tiene que poder hacerse en Ads Manager hoy, en un paso.
+- Si está todo normal, decilo y no inventes propuestas.
+
+Respondé SOLO un JSON válido, sin texto alrededor, con esta forma:
+{"estado":"ok"|"atencion"|"urgente",
+ "titular":"una línea que resuma cómo está el cliente hoy",
+ "hallazgos":["máximo 3, lo más importante primero, con números"],
+ "propuestas":[{"accion":"qué hacer, concreto","donde":"cuenta y campaña","por_que":"el dato que lo justifica","impacto":"alto"|"medio"|"bajo"}]}
+Máximo 3 propuestas.`;
+
+async function analizarConClaude(resumen) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: MODEL, max_tokens: 2000, system: SISTEMA,
+      messages: [{ role: "user", content: `Resumen del cliente (montos en ${resumen.moneda}):\n${JSON.stringify(resumen)}` }],
+    }),
+    signal: AbortSignal.timeout(120000),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(`Claude ${res.status}: ${body?.error?.message || JSON.stringify(body)}`);
+  const texto = (body.content || []).map((c) => c.text || "").join("").trim();
+  const json = texto.slice(texto.indexOf("{"), texto.lastIndexOf("}") + 1);
+  const out = JSON.parse(json);
+  return { ...out, uso: body.usage };
+}
+
+// Sin IA (o si Claude falla): estado y hallazgos salen de las reglas fijas.
+function soloReglas(resumen) {
+  const f = resumen.flags;
+  const estado = f.some((x) => x.nivel === "urgente") ? "urgente" : f.length ? "atencion" : "ok";
+  return {
+    estado,
+    titular: f.length ? `${f.length} cosa${f.length > 1 ? "s" : ""} para mirar` : "Sin novedades en los últimos 7 días",
+    hallazgos: f.slice(0, 5).map((x) => x.texto),
+    propuestas: [],
+  };
+}
+
+// ── Cifrado (igual que build.js; panel.html descifra con Web Crypto) ────────
+async function encryptJSON(obj, password) {
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const km = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+    km, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(obj)));
+  const b64 = (u8) => Buffer.from(u8).toString("base64");
+  return { salt: b64(salt), iv: b64(iv), ct: b64(new Uint8Array(ct)) };
+}
+
+// ── Slack ───────────────────────────────────────────────────────────────────
+async function avisarSlack(clientes) {
+  const hook = process.env.SLACK_WEBHOOK_URL;
+  const icono = { urgente: "🔴", atencion: "🟡", ok: "🟢" };
+  const orden = { urgente: 0, atencion: 1, ok: 2 };
+  const lineas = [...clientes].sort((a, b) => orden[a.estado] - orden[b.estado])
+    .map((c) => `${icono[c.estado] || "⚪"} *${c.nombre}*: ${c.titular}`);
+  const urg = clientes.filter((c) => c.estado === "urgente").length;
+  const ate = clientes.filter((c) => c.estado === "atencion").length;
+  const text = `*Agente Zimba · ${HOY}* — ${urg} urgente${urg === 1 ? "" : "s"}, ${ate} para mirar\n${lineas.join("\n")}\n<${PANEL_URL}|Abrir el panel>`;
+  if (!hook || DRY) { console.log(`\n(Slack en seco)\n${text}`); return; }
+  const res = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+  if (!res.ok) throw new Error(`Slack ${res.status}: ${await res.text()}`);
+  console.log("  💬 resumen mandado a Slack");
+}
+
+// ── Main ────────────────────────────────────────────────────────────────────
+async function main() {
+  const clientsCfg = JSON.parse(await readFile(join(ROOT, "clients.json"), "utf8"));
+  const archivos = (await readdir(DIR).catch(() => [])).filter((f) => f.endsWith(".json"));
+  if (!archivos.length) throw new Error(`No hay reportes en ${DIR} (¿corrió el build con AGENTE_DIR?)`);
+  const usarIA = !SIN_IA && !!process.env.ANTHROPIC_API_KEY;
+  console.log(`Agente Zimba · ${HOY} · ${archivos.length} clientes · ${usarIA ? `con IA (${MODEL})` : "solo reglas fijas"}`);
+
+  const clientes = [];
+  let tokens = { input: 0, output: 0 };
+  for (const cfg of clientsCfg) {
+    const f = `${cfg.slug}.json`;
+    if (!archivos.includes(f)) continue;
+    const rep = JSON.parse(await readFile(join(DIR, f), "utf8"));
+    // Solo se analiza un reporte de hoy: si el build no pudo traer al cliente, no se usan datos viejos.
+    if (ymdTZ(new Date(rep.updatedAt)) !== HOY) { console.log(`  · ${cfg.slug}: reporte viejo (${rep.updatedAt}), se saltea`); continue; }
+    const resumen = resumir(rep);
+    let analisis, fuente = "reglas";
+    if (usarIA) {
+      try { analisis = await analizarConClaude(resumen); fuente = "ia";
+        tokens.input += analisis.uso?.input_tokens || 0; tokens.output += analisis.uso?.output_tokens || 0; }
+      catch (e) { console.error(`  ⚠ ${cfg.slug}: Claude falló (${e.message}), quedan las reglas fijas`); }
+    }
+    analisis ||= soloReglas(resumen);
+    clientes.push({
+      slug: cfg.slug, nombre: cfg.name, reporte: `${REPORT_BASE}/${cfg.slug}.html`,
+      estado: ["ok", "atencion", "urgente"].includes(analisis.estado) ? analisis.estado : "atencion",
+      titular: analisis.titular || "", hallazgos: analisis.hallazgos || [], propuestas: analisis.propuestas || [],
+      reglas: resumen.flags, cuentas: resumen.cuentas, tienda: resumen.tienda, fuente,
+    });
+    console.log(`  ✓ ${cfg.slug}: ${analisis.estado} — ${analisis.titular}`);
+  }
+
+  const payload = { generado: new Date().toISOString(), dia: HOY, periodo: { ultimos7: U7, semanaAnterior: P7 }, modelo: usarIA ? MODEL : null, clientes };
+  if (usarIA) console.log(`  · tokens: ${tokens.input} de entrada, ${tokens.output} de salida`);
+
+  // Historial en el servidor (sin cifrar, fuera de public/).
+  await mkdir(HIST, { recursive: true });
+  await writeFile(join(HIST, `${HOY}.json`), JSON.stringify(payload), "utf8");
+
+  // Panel publicado (cifrado).
+  const pass = process.env.AGENCIA_PASSWORD;
+  if (!pass) throw new Error("Falta AGENCIA_PASSWORD: sin clave no se publica el panel");
+  await mkdir(join(OUT, "data"), { recursive: true });
+  await writeFile(join(OUT, "data", "agente.enc.json"), JSON.stringify(await encryptJSON(payload, pass)), "utf8");
+  await copyFile(join(ROOT, "src", "panel.html"), join(OUT, "panel.html"));
+  console.log(`  ✓ panel generado (${clientes.length} clientes)`);
+
+  await avisarSlack(clientes);
+}
+
+main().catch((e) => { console.error("Agente falló:", e.message); process.exit(1); });

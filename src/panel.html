@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Zimba · Agente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f6f7f9;--surface:#fff;--surface-2:#f0f2f5;--border:#e4e7ec;--ink:#1a1d23;--muted:#697586;--faint:#98a2b3;--pos:#16a34a;--warn:#d97706;--neg:#dc2626;--accent:#2563eb;--sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;padding:clamp(18px,4vw,48px);line-height:1.5}
+  .wrap{max-width:960px;margin:0 auto}
+  .login{max-width:360px;margin:12vh auto;text-align:center}
+  .login h1{font-size:22px;font-weight:650;margin-bottom:6px}
+  .login p{font-size:14px;color:var(--muted);margin-bottom:22px}
+  .login input{width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:10px;font-size:15px;font-family:inherit;margin-bottom:12px}
+  .login button{width:100%;padding:12px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer}
+  .err{color:var(--neg);font-size:13px;margin-top:10px;min-height:18px}
+  header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+  header h1{font-size:clamp(22px,3vw,28px);font-weight:650;letter-spacing:-.02em}
+  .stamp{font-size:13px;color:var(--muted)}
+  .sum{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+  .chip{background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:500;cursor:pointer;color:var(--muted)}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin-bottom:12px;border-left:4px solid var(--border)}
+  .card.urgente{border-left-color:var(--neg)} .card.atencion{border-left-color:var(--warn)} .card.ok{border-left-color:var(--pos)}
+  .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;cursor:pointer}
+  .name{font-size:17px;font-weight:650}
+  .badge{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px;border-radius:6px;white-space:nowrap}
+  .badge.urgente{background:#fef2f2;color:var(--neg)} .badge.atencion{background:#fffbeb;color:var(--warn)} .badge.ok{background:#f0fdf4;color:var(--pos)}
+  .tit{font-size:14.5px;color:var(--ink);margin-top:4px}
+  .body{margin-top:14px;display:none} .card.open .body{display:block}
+  h3{font-size:11px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px}
+  ul{padding-left:18px;font-size:14px} li{margin:4px 0}
+  .prop{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin:8px 0;font-size:14px}
+  .prop .acc{font-weight:600}
+  .prop .meta{color:var(--muted);font-size:13px;margin-top:3px}
+  .prop .btns{display:flex;gap:8px;margin-top:10px;align-items:center}
+  .btn{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:6px 12px;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit}
+  .btn.ok{background:var(--pos);border-color:var(--pos);color:#fff}
+  .prop.hecho{opacity:.55} .prop.descartado{opacity:.4;text-decoration:line-through}
+  .estado{font-size:12px;color:var(--muted)}
+  .imp{font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;background:var(--surface-2);color:var(--muted);margin-left:6px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+  th{font-size:11px;color:var(--faint);font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid var(--border);white-space:nowrap}
+  td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--surface-2);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left;white-space:normal}
+  .up{color:var(--neg)} .down{color:var(--pos)} .scroll{overflow-x:auto}
+  a{color:var(--accent);text-decoration:none;font-size:13px}
+  .foot{font-size:12px;color:var(--faint);margin-top:24px}
+</style>
+</head>
+<body>
+<div id="app" class="wrap">
+  <div class="login">
+    <h1>Agente Zimba</h1>
+    <p>Ingresá la clave del panel de agencia.</p>
+    <input id="pw" type="password" placeholder="Clave" autofocus />
+    <button onclick="tryLogin()">Entrar</button>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+<script>
+let DATA=null, filtro="todos";
+const ICON={urgente:"Urgente",atencion:"Para mirar",ok:"Bien"};
+const ORD={urgente:0,atencion:1,ok:2};
+const num=(n)=>n==null?"–":Math.round(n).toLocaleString("es-AR");
+const esc=(s)=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fecha=(ymd)=>{const[y,m,d]=ymd.split("-");return `${+d}/${+m}`;};
+
+// Lo que se hizo con cada propuesta queda guardado en este navegador.
+const KEY="zimba_agente_decisiones";
+const dec=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){return{}}};
+function decidir(id,v){const o=dec(); if(o[id]===v) delete o[id]; else o[id]=v; try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){} render();}
+
+async function decryptJSON(enc,password){
+  const b64=(s)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
+  const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(enc.salt),iterations:100000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["decrypt"]);
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(enc.iv)},key,b64(enc.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function tryLogin(pwIn){
+  const pw=pwIn||document.getElementById("pw").value, err=document.getElementById("err");
+  if(err) err.textContent="";
+  try{
+    const res=await fetch("./data/agente.enc.json",{cache:"no-store"});
+    if(!res.ok) throw new Error("no-file");
+    DATA=await decryptJSON(await res.json(),pw);
+    try{sessionStorage.setItem("zimba_pw",pw)}catch(e){}
+    render();
+  }catch(e){ if(err) err.textContent=e.message==="no-file"?"Todavía no hay análisis publicado.":"Clave incorrecta."; }
+}
+document.addEventListener("keydown",(e)=>{if(e.key==="Enter"&&document.getElementById("pw"))tryLogin();});
+try{const p=sessionStorage.getItem("zimba_pw"); if(p) tryLogin(p);}catch(e){}
+
+function delta(v,inverso){ if(v==null) return ""; const malo=inverso?v<0:v>0; const s=v>0?"+":""; return ` <span class="${v===0?"":malo?"up":"down"}">${s}${v}%</span>`; }
+
+function tablaCuentas(c){
+  const filas=c.cuentas.map(a=>{const u=a.ultimos7,v=u.vsSemanaAnterior||{};
+    return `<tr><td>${esc(a.cuenta)} <span class="estado">· ${esc(a.plataforma)}</span></td>
+      <td>${num(u.gasto)}${delta(v.gasto,false).replace(/up|down/g,"")}</td>
+      <td>${num(u.resultados)}${delta(v.resultados,true)}</td>
+      <td>${num(u.costoPorResultado)}${delta(v.costoPorResultado,false)}</td>
+      <td>${u.roas!=null?u.roas:"–"}${v.roas!=null?delta(v.roas,true):""}</td></tr>`;}).join("");
+  return `<div class="scroll"><table><thead><tr><th>Cuenta (últimos 7 días)</th><th>Gasto</th><th>Resultados</th><th>Costo x res.</th><th>ROAS</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+
+function card(c){
+  const d=dec();
+  const props=(c.propuestas||[]).map((p,i)=>{const id=`${DATA.dia}|${c.slug}|${i}`, st=d[id]||"";
+    return `<div class="prop ${st}"><div class="acc">${esc(p.accion)}<span class="imp">${esc(p.impacto||"")}</span></div>
+      <div class="meta">${esc(p.donde)} · ${esc(p.por_que)}</div>
+      <div class="btns"><button class="btn ${st==="hecho"?"ok":""}" onclick="event.stopPropagation();decidir('${id}','hecho')">✓ Hecho</button>
+      <button class="btn" onclick="event.stopPropagation();decidir('${id}','descartado')">Descartar</button>
+      ${st?`<span class="estado">${st==="hecho"?"Marcado como hecho":"Descartado"}</span>`:""}</div></div>`;}).join("");
+  return `<div class="card ${c.estado}" id="c-${c.slug}">
+    <div class="top" onclick="this.parentNode.classList.toggle('open')"><div><div class="name">${esc(c.nombre)}</div><div class="tit">${esc(c.titular)}</div></div><span class="badge ${c.estado}">${ICON[c.estado]}</span></div>
+    <div class="body">
+      ${c.hallazgos?.length?`<h3>Qué ve</h3><ul>${c.hallazgos.map(h=>`<li>${esc(h)}</li>`).join("")}</ul>`:""}
+      ${props?`<h3>Qué haría</h3>${props}`:""}
+      ${c.cuentas?.length?`<h3>Números</h3>${tablaCuentas(c)}`:""}
+      ${c.tienda?`<p class="estado" style="margin-top:8px">Tienda: ${num(c.tienda.ultimos7.ordenes)} órdenes${delta(c.tienda.vsSemanaAnterior.ordenes,true)} · facturación ${num(c.tienda.ultimos7.facturacion)}${delta(c.tienda.vsSemanaAnterior.facturacion,true)}</p>`:""}
+      <p style="margin-top:12px"><a href="${esc(c.reporte)}" target="_blank">Abrir reporte del cliente →</a></p>
+    </div></div>`;
+}
+
+function render(){
+  const cs=[...DATA.clientes].sort((a,b)=>ORD[a.estado]-ORD[b.estado]||a.nombre.localeCompare(b.nombre));
+  const n=(e)=>cs.filter(c=>c.estado===e).length;
+  const vis=filtro==="todos"?cs:cs.filter(c=>c.estado===filtro);
+  const p=DATA.periodo;
+  const hora=new Date(DATA.generado).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Argentina/Buenos_Aires"});
+  document.getElementById("app").innerHTML=`
+    <header><h1>Agente Zimba</h1><div class="stamp">Análisis de hoy a las ${hora} (ARG) · últimos 7 días (${fecha(p.ultimos7.desde)}–${fecha(p.ultimos7.hasta)}) vs los 7 anteriores</div></header>
+    <div class="sum">
+      ${[["todos",`Todos (${cs.length})`],["urgente",`Urgentes (${n("urgente")})`],["atencion",`Para mirar (${n("atencion")})`],["ok",`Bien (${n("ok")})`]]
+        .map(([k,l])=>`<span class="chip ${filtro===k?"on":""}" onclick="filtro='${k}';render()">${l}</span>`).join("")}
+    </div>
+    ${vis.map(card).join("")||`<p class="estado">Nada en esta categoría.</p>`}
+    <p class="foot">El agente solo lee las cuentas y propone; no cambia nada. ${DATA.modelo?"Análisis con IA.":"Análisis con reglas fijas (sin IA)."} Lo que marques como hecho o descartado queda guardado en este navegador.</p>`;
+  cs.filter(c=>c.estado==="urgente").forEach(c=>document.getElementById("c-"+c.slug)?.classList.add("open"));
+}
+</script>
+</body>
+</html>
