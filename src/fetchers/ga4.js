@@ -20,11 +20,19 @@ function tokenFile() {
   try { return readFileSync(join(homedir(), ".ga4_refresh_token"), "utf8").trim(); } catch { return ""; }
 }
 
-function creds() {
+// Perfil propio (clients.json → ga4.authProfile, ej. Anakata con un mail personal): token en
+// ~/.ga4_refresh_<perfil>, lo guarda el workflow "Google Ads · autorizar" con tipo = ga4.
+function tokenPerfil(perfil) {
+  const p = String(perfil || "").replace(/[^a-z0-9-]/gi, "");
+  if (!p) return "";
+  try { return readFileSync(join(homedir(), `.ga4_refresh_${p}`), "utf8").trim(); } catch { return ""; }
+}
+
+function creds(config = {}) {
   const c = {
     clientId: process.env.GOOGLE_ADS_CLIENT_ID,
     clientSecret: process.env.GOOGLE_ADS_CLIENT_SECRET,
-    refreshToken: process.env.GA4_REFRESH_TOKEN || tokenFile(),
+    refreshToken: config.authProfile ? tokenPerfil(config.authProfile) : (process.env.GA4_REFRESH_TOKEN || tokenFile()),
   };
   const missing = Object.entries(c).filter(([, v]) => !v).map(([k]) => k);
   if (missing.length) throw new Error(`Faltan credenciales de GA4: ${missing.join(", ")}`);
@@ -79,13 +87,15 @@ const googleCpc = { filter: { fieldName: "sessionSourceMedium", stringFilter: { 
 export async function fetchGa4(config, since, until) {
   const propertyId = String(config.propertyId || "").replace(/^properties\//, "");
   if (!propertyId) throw new Error("Falta sources.ga4.propertyId en clients.json");
-  const at = await token(creds());
+  const at = await token(creds(config));
   const M = ["transactions", "purchaseRevenue"];
   const val = (r) => ({ purchases: r.transactions, revenue: r.purchaseRevenue });
 
-  const camp = await report(at, propertyId, { dimensions: ["date", "sessionCampaignName"], metrics: M, since, until, filter: googleCpc });
-  const ag = await report(at, propertyId, { dimensions: ["date", "sessionCampaignName", "sessionGoogleAdsAdGroupName"], metrics: M, since, until, filter: googleCpc });
-  const kw = await report(at, propertyId, { dimensions: ["date", "sessionGoogleAdsAdGroupName", "sessionGoogleAdsKeyword"], metrics: M, since, until, filter: googleCpc });
+  // Sin googleRevenue (ej. Anakata: solo sesiones por fuente) no hacen falta las consultas de Google Ads.
+  const g = config.googleRevenue;
+  const camp = g ? await report(at, propertyId, { dimensions: ["date", "sessionCampaignName"], metrics: M, since, until, filter: googleCpc }) : [];
+  const ag = g ? await report(at, propertyId, { dimensions: ["date", "sessionCampaignName", "sessionGoogleAdsAdGroupName"], metrics: M, since, until, filter: googleCpc }) : [];
+  const kw = g ? await report(at, propertyId, { dimensions: ["date", "sessionGoogleAdsAdGroupName", "sessionGoogleAdsKeyword"], metrics: M, since, until, filter: googleCpc }) : [];
   const ch = await report(at, propertyId, { dimensions: ["date", "sessionSourceMedium"], metrics: ["sessions", ...M], since, until });
 
   return {

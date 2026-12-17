@@ -674,6 +674,10 @@
             "objetivos": true
           }
         ]
+      },
+      "ga4": {
+        "propertyId": "558628784",
+        "authProfile": "tr1"
       }
     },
     "leadLabel": "Booking requests",

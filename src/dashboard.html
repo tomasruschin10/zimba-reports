@@ -742,7 +742,26 @@ function render(){
     for(const r of DATA.ga4Channels){if(!inRange(r.date,R.from,R.to))continue;const b=g4Bucket(r.source);const o=m.get(b)||{name:b,sessions:0,purchases:0,revenue:0};o.sessions+=r.sessions;o.purchases+=r.purchases;o.revenue+=r.revenue;m.set(b,o);}
     return[...m.values()].sort((a,b)=>b.revenue-a.revenue);})();
   const g4Tot=g4Rows.reduce((a,r)=>({sessions:a.sessions+r.sessions,purchases:a.purchases+r.purchases,revenue:a.revenue+r.revenue}),{sessions:0,purchases:0,revenue:0});
-  const g4HTML=g4Rows.length?`<p class="eyebrow">Toda la tienda <span style="font-weight:400;color:var(--faint);font-size:12px">· según Analytics · por fuente</span></p>
+  // Cliente sin ventas en GA4 (ej. Anakata): sesiones por fuente / medio tal cual y evolución por día.
+  const g4Ses=(()=>{if(!DATA.ga4Channels||DATA.ga4Channels.some(r=>r.revenue>0))return null;
+    const inR=DATA.ga4Channels.filter(r=>inRange(r.date,R.from,R.to)),inP=DATA.ga4Channels.filter(r=>inRange(r.date,R.pf,R.pt));
+    const m=new Map();for(const r of inR)m.set(r.source,(m.get(r.source)||0)+r.sessions);
+    const mp=new Map();for(const r of inP)mp.set(r.source,(mp.get(r.source)||0)+r.sessions);
+    const tot=inR.reduce((a,r)=>a+r.sessions,0),totP=inP.reduce((a,r)=>a+r.sessions,0);
+    const filas=[...m.entries()].sort((a,b)=>b[1]-a[1]);
+    const dia=new Map();for(const r of inR)dia.set(r.date,(dia.get(r.date)||0)+r.sessions);
+    const serie=[...dia.entries()].map(([date,value])=>({date,value})).sort((a,b)=>a.date.localeCompare(b.date));
+    return{tot,totP,filas,mp,serie};})();
+  const g4SesHTML=g4Ses?`<p class="eyebrow">Visitas a la web <span style="font-weight:400;color:var(--faint);font-size:12px">· según Analytics</span></p>
+    <div class="grid"><div class="metric"><div class="label">Sesiones</div><div class="value">${num(g4Ses.tot)}</div>${deltaBadge(g4Ses.tot,g4Ses.totP,1)}</div></div>
+    <p class="eyebrow">Sesiones por día</p><div class="card">${lineChart(g4Ses.serie,(v)=>num(v))}</div>
+    <p class="eyebrow">Sesiones por fuente / medio</p>
+    <div class="tblcard scroll"><table>
+      <thead><tr><th style="text-align:left">Fuente / medio</th><th>Sesiones</th><th>% del total</th><th>Período anterior</th></tr></thead>
+      <tbody>${g4Ses.filas.slice(0,20).map(([n,v])=>`<tr><td>${n}</td><td>${num(v)}</td><td>${g4Ses.tot>0?dec(v/g4Ses.tot*100,1):"0"}%</td><td>${num(g4Ses.mp.get(n)||0)}</td></tr>`).join("")||`<tr><td colspan="4" style="color:var(--muted)">Sin sesiones en el rango.</td></tr>`}</tbody>
+      <tfoot><tr><td>Total</td><td>${num(g4Ses.tot)}</td><td>100%</td><td>${num(g4Ses.totP)}</td></tr></tfoot>
+    </table></div>`:"";
+  const g4HTML=g4Ses?g4SesHTML:g4Rows.length?`<p class="eyebrow">Toda la tienda <span style="font-weight:400;color:var(--faint);font-size:12px">· según Analytics · por fuente</span></p>
     <div class="tblcard scroll"><table>
       <thead><tr><th style="text-align:left">Fuente</th><th>Sesiones</th><th>Compras</th><th>Facturación</th><th>% de la facturación</th></tr></thead>
       <tbody>${g4Rows.map(r=>`<tr><td>${r.name}</td><td>${num(r.sessions)}</td><td>${num(r.purchases)}</td><td>${money(toView(r.revenue))}</td><td>${g4Tot.revenue>0?dec(r.revenue/g4Tot.revenue*100,1):"0"}%</td></tr>`).join("")}</tbody>

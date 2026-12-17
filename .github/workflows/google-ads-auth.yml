@@ -9,6 +9,10 @@ on:
       perfil:
         description: "Perfil (ej: personal)"
         required: true
+      tipo:
+        description: "ads o ga4"
+        required: false
+        default: "ads"
       code:
         description: "Dirección completa de la pestaña que quedó en localhost:4444 (vacío = generar link)"
         required: false
@@ -25,10 +29,11 @@ jobs:
           CSEC: ${{ secrets.GOOGLE_ADS_CLIENT_SECRET }}
           CODE_IN: ${{ inputs.code }}
           PERFIL: ${{ inputs.perfil }}
+          TIPO: ${{ inputs.tipo }}
         run: |
           P=$(echo "$PERFIL" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9-'); [ -n "$P" ] || { echo "perfil inválido"; exit 1; }
           if [ -z "$CODE_IN" ]; then
-            URL=$(python3 -c 'import os,urllib.parse as u;print("https://accounts.google.com/o/oauth2/v2/auth?"+u.urlencode({"client_id":os.environ["CID"],"redirect_uri":"http://localhost:4444","response_type":"code","scope":"https://www.googleapis.com/auth/adwords","access_type":"offline","prompt":"consent"}))')
+            URL=$(python3 -c 'import os,urllib.parse as u;print("https://accounts.google.com/o/oauth2/v2/auth?"+u.urlencode({"client_id":os.environ["CID"],"redirect_uri":"http://localhost:4444","response_type":"code","scope":("https://www.googleapis.com/auth/analytics.readonly" if os.environ.get("TIPO")=="ga4" else "https://www.googleapis.com/auth/adwords"),"access_type":"offline","prompt":"consent"}))')
             printf '%s' "$URL" > /tmp/out.txt
             openssl rand -hex 32 > /tmp/k
             openssl enc -aes-256-cbc -pbkdf2 -in /tmp/out.txt -out out.enc -pass file:/tmp/k
@@ -45,5 +50,6 @@ jobs:
             --data-urlencode "grant_type=authorization_code")
           RT=$(echo "$RESP" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("refresh_token",""))')
           if [ -z "$RT" ]; then echo "Falló: $(echo "$RESP" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("error"),d.get("error_description"))')"; exit 1; fi
-          umask 077; echo -n "$RT" > "$HOME/.gads_refresh_$P"
-          echo "✓ Token de Google Ads guardado para el perfil $P"
+          umask 077
+          if [ "$TIPO" = "ga4" ]; then echo -n "$RT" > "$HOME/.ga4_refresh_$P"; echo "✓ Token de GA4 guardado para el perfil $P"
+          else echo -n "$RT" > "$HOME/.gads_refresh_$P"; echo "✓ Token de Google Ads guardado para el perfil $P"; fi
