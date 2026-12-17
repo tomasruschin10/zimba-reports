@@ -82,6 +82,9 @@ jobs:
           install -d -m 700 /root/.zimba-agente
           echo "https://$HOST" > /root/.zimba-agente/api_url
           say "api_url=https://$HOST"
+      - name: Rehacer el reporte (así el panel y agencia.html toman la clave actual)
+        run: |
+          curl -s -o /dev/null -w "dispatch build: %{http_code}\n" -X POST -H "Authorization: Bearer $(cat /root/.gh_token)" -H "Accept: application/vnd.github+json" https://api.github.com/repos/tomasruschin10/zimba-reports/actions/workflows/build.yml/dispatches -d '{"ref":"main"}' | tee -a /tmp/agente-setup.txt
       - name: Publicar resultado (sin claves) en diag-agente
         if: always()
         run: |
