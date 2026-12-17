@@ -941,7 +941,6 @@ function semanalHTML(){
   const pend=DATA.pendientes||[];
   return `
     <p class="eyebrow">1 · Cómo vino la semana ${sub(`${U.label} · según el panel de UnoMotos`)}</p>
-    ${heroHTML}
     <div class="sx-kpis">${kpiCards}</div>
     <details class="sx-det"><summary>Ver semana por semana ▾</summary>
     <div class="tblcard scroll" style="margin-top:10px"><table><thead><tr><th style="text-align:left">Semana</th><th>Leads según UnoMotos</th><th>Ventas según UnoMotos</th><th>Inversión</th><th>Costo por lead</th><th>Costo por venta</th><th>Leads según plataformas</th></tr></thead><tbody>${genBody}</tbody></table></div>
