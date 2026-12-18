@@ -50,8 +50,12 @@ const P7 = { desde: addDays(HOY, -14), hasta: addDays(HOY, -8) };  // los 7 ante
 
 // ── Números ─────────────────────────────────────────────────────────────────
 const vacio = () => ({ spend: 0, revenue: 0, purchases: 0, leads: 0, messages: 0, clicks: 0, impressions: 0 });
+// Moneda de vista del cliente y cotización (TikTok viene en USD, Meta/Google en la moneda de la cuenta).
+let VISTA = "ARS", RATE = 1;
+const MONEY = new Set(["spend", "revenue"]);
 function sumar(acc, r) {
-  for (const k of Object.keys(acc)) acc[k] += Number(r[k]) || 0;
+  const f = r.cur === "USD" && VISTA !== "USD" ? RATE : r.cur !== "USD" && VISTA === "USD" && RATE > 0 ? 1 / RATE : 1;
+  for (const k of Object.keys(acc)) acc[k] += (Number(r[k]) || 0) * (MONEY.has(k) ? f : 1);
   return acc;
 }
 const resultados = (a, modo) => (modo === "sales" ? a.purchases : a.leads + a.messages + a.purchases);
@@ -79,6 +83,38 @@ function comparar(u, p) {
 const enRango = (r, { desde, hasta }) => r.date >= desde && r.date <= hasta;
 
 // ── Resumen de un cliente ───────────────────────────────────────────────────
+// Serie diaria (30 días) y ritmo del mes, para los gráficos y objetivos del panel. No va a la IA.
+function serieYMes(rep, cfg) {
+  const modos = rep.accountModes || {};
+  const res = (r) => ((modos[r.account] || "sales") === "sales" ? (Number(r.purchases) || 0) : (Number(r.leads) || 0) + (Number(r.messages) || 0) + (Number(r.purchases) || 0));
+  const porDia = new Map();
+  for (let i = 30; i >= 1; i--) porDia.set(addDays(HOY, -i), { d: addDays(HOY, -i), g: 0, r: 0, v: 0, t: 0 });
+  const mesIni = `${HOY.slice(0, 7)}-01`;
+  const dMes = Math.round((new Date(AYER + "T12:00:00Z") - new Date(mesIni + "T12:00:00Z")) / 864e5) + 1; // días completos del mes
+  const prevIni = addDays(mesIni, -1).slice(0, 7) + "-01";
+  const prevHasta = addDays(prevIni, Math.max(dMes, 1) - 1);
+  const mes = { g: 0, r: 0, v: 0, t: 0 }, prev = { g: 0, r: 0, v: 0, t: 0 };
+  for (const r of rep.campaignRows || []) {
+    const a = sumar(vacio(), r), rr = res(r);
+    const x = porDia.get(r.date); if (x) { x.g += a.spend; x.r += rr; x.v += a.revenue; }
+    const m = r.date >= mesIni && r.date <= AYER ? mes : r.date >= prevIni && r.date <= prevHasta ? prev : null;
+    if (m) { m.g += a.spend; m.r += rr; m.v += a.revenue; }
+  }
+  for (const r of rep.tienda?.daily || []) {
+    const t = Number(r.revenue ?? r.total ?? 0);
+    const x = porDia.get(r.date); if (x) x.t += t;
+    if (r.date >= mesIni && r.date <= AYER) mes.t += t; else if (r.date >= prevIni && r.date <= prevHasta) prev.t += t;
+  }
+  const red = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? Math.round(v) : v]));
+  const [y, mm] = HOY.split("-").map(Number);
+  const diasMes = new Date(Date.UTC(y, mm, 0)).getUTCDate();
+  return {
+    diario: [...porDia.values()].map(red),
+    mes: { ...red(mes), dias: dMes, diasMes, prev: red(prev),
+      objetivo: { facturacion: cfg.objetivoMensual || null, inversion: cfg.presupuestoMensual || null, resultados: cfg.objetivoResultados || null } },
+  };
+}
+
 function resumir(rep) {
   const plataforma = (acc) => (acc === "Google" || rep.accountPlatforms?.[acc] === "google" ? "Google"
     : acc === "TikTok" ? "TikTok" : acc === "Pinterest" ? "Pinterest" : "Meta");
@@ -164,10 +200,10 @@ Reglas:
 
 Respondé SOLO un JSON válido, sin texto alrededor, con esta forma:
 {"estado":"ok"|"atencion"|"urgente",
- "titular":"una línea que resuma cómo está el cliente hoy",
- "hallazgos":["máximo 3, lo más importante primero, con números"],
- "propuestas":[{"accion":"qué hacer, concreto","donde":"cuenta y campaña","por_que":"el dato que lo justifica","impacto":"alto"|"medio"|"bajo"}]}
-Máximo 3 propuestas.`;
+ "titular":"MÁXIMO 5 palabras, con un número (ej: \"Costo por venta +45%\", \"Google sin gastar ayer\", \"Semana estable\")",
+ "hallazgos":["máximo 2, cada uno de máximo 10 palabras, con números"],
+ "propuestas":[{"accion":"verbo + qué, máximo 8 palabras","donde":"cuenta · campaña, corto","por_que":"el dato, máximo 8 palabras","impacto":"alto"|"medio"|"bajo"}]}
+Máximo 3 propuestas. Nada de frases largas: lo van a leer rápido en un panel.`;
 
 async function analizarConClaude(resumen) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -244,7 +280,9 @@ async function main() {
     const rep = JSON.parse(await readFile(join(DIR, f), "utf8"));
     // Solo se analiza un reporte de hoy: si el build no pudo traer al cliente, no se usan datos viejos.
     if (ymdTZ(new Date(rep.updatedAt)) !== HOY) { console.log(`  · ${cfg.slug}: reporte viejo (${rep.updatedAt}), se saltea`); continue; }
+    VISTA = rep.monedaUnica || rep.defaultCurrency || "ARS"; RATE = Number(rep.usdRate) || 1;
     const resumen = resumir(rep);
+    const graf = serieYMes(rep, cfg);
     let analisis, fuente = "reglas";
     if (usarIA) {
       try { analisis = await analizarConClaude(resumen); fuente = "ia";
@@ -256,7 +294,7 @@ async function main() {
       slug: cfg.slug, nombre: cfg.name, reporte: `${REPORT_BASE}/${cfg.slug}.html`,
       estado: ["ok", "atencion", "urgente"].includes(analisis.estado) ? analisis.estado : "atencion",
       titular: analisis.titular || "", hallazgos: analisis.hallazgos || [], propuestas: analisis.propuestas || [],
-      reglas: resumen.flags, cuentas: resumen.cuentas, tienda: resumen.tienda, fuente,
+      reglas: resumen.flags, cuentas: resumen.cuentas, tienda: resumen.tienda, fuente, moneda: resumen.moneda, ...graf,
     });
     console.log(`  ✓ ${cfg.slug}: ${analisis.estado} — ${analisis.titular}`);
   }
