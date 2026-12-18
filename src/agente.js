@@ -114,7 +114,9 @@ function serieYMes(rep, cfg) {
     diario: [...porDia.values()].map(red),
     diarioCuenta: Object.fromEntries(Object.entries(porCuenta).map(([acc, m]) => [acc, [...porDia.keys()].map((d) => [Math.round(m[d]?.g || 0), Math.round(m[d]?.r || 0)])])),
     mes: { ...red(mes), dias: dMes, diasMes, prev: red(prev),
-      objetivo: { facturacion: cfg.objetivoMensual || null, inversion: cfg.presupuestoMensual || null, resultados: cfg.objetivoResultados || null } },
+      // Objetivos reales: clients.json → "objetivo": { facturacion, resultados, inversion }.
+      // (objetivoMensual era un valor de ejemplo del reporte; no se usa acá.)
+      objetivo: { ok: !!cfg.objetivo, facturacion: cfg.objetivo?.facturacion || null, inversion: cfg.objetivo?.inversion || null, resultados: cfg.objetivo?.resultados || null } },
   };
 }
 
