@@ -1,0 +1,14 @@
+ip=137.184.227.151 host=137-184-227-151.sslip.io
+local: {"ok":true}
+ufw: 80/443 abiertos
+https: {"ok":true}
+Dec 18 09:03:18 ubuntu-s-1vcpu-1gb-sfo3 caddy[2955329]: {"level":"info","ts":1797595398.0762622,"logger":"http","msg":"enabling automatic TLS certificate management","domains":["137-184-227-151.sslip.io"]}
+Dec 18 09:03:18 ubuntu-s-1vcpu-1gb-sfo3 caddy[2955329]: {"level":"warn","ts":1797595398.0823097,"logger":"tls","msg":"stapling OCSP","error":"no OCSP stapling for [137-184-227-151.sslip.io]: no OCSP server specified in c
+Dec 18 09:03:18 ubuntu-s-1vcpu-1gb-sfo3 caddy[2955329]: {"level":"info","ts":1797595398.0849917,"msg":"autosaved config (load with --resume flag)","file":"caddy/autosave.json"}
+Dec 18 09:03:18 ubuntu-s-1vcpu-1gb-sfo3 caddy[2955329]: {"level":"info","ts":1797595398.0850284,"msg":"serving initial configuration"}
+Dec 18 09:03:18 ubuntu-s-1vcpu-1gb-sfo3 caddy[2955329]: {"level":"warn","ts":1797595398.085035,"msg":"$HOME environment variable is empty - please fix; some assets might be stored in ./caddy"}
+Dec 18 09:03:18 ubuntu-s-1vcpu-1gb-sfo3 caddy[2955329]: {"level":"info","ts":1797595398.0889065,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0xc0000e9600"}
+Dec 18 09:03:18 ubuntu-s-1vcpu-1gb-sfo3 caddy[2955329]: {"level":"info","ts":1797595398.1046264,"logger":"tls","msg":"storage cleaning happened too recently; skipping for now","storage":"FileStorage:/var/lib/caddy/caddy"
+Dec 18 09:03:18 ubuntu-s-1vcpu-1gb-sfo3 caddy[2955329]: {"level":"info","ts":1797595398.105996,"logger":"tls","msg":"finished cleaning storage units"}
+api_url=https://137-184-227-151.sslip.io
+dispatch build: 204
