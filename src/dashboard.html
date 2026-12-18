@@ -608,8 +608,10 @@ function render(){
       // Con quotes (Request Quote) y Google separado por acción de conversión, el checkout y las quotes también valen para Google.
       const hasQ=DATA.campaignRows.some(r=>r.quotes!=null), gSplit=DATA.campaignRows.some(r=>r.convSplit);
       const cols=[["Inversión","spend",money,0],["Impresiones","impressions",num,0],["CPM","cpm",(v)=>v>0?money(v):"—",0],["CTR","linkCtr",(v)=>dec(v,2)+"%",0],["Link clicks","linkClicks",num,0],["CPC","cpcLink",(v)=>v>0?money2(v):"—",0],
-        ["Landing page views","lpv",num,1],["Add to cart","atc",num,1],["Checkout iniciado","messages",num,gSplit?0:1],["Booking requests","leads",num,0],["Costo/Booking","costPerLead",(v)=>v>0?money(v):"—",0],
-        ...(hasQ?[["Request quote","quotes",num,0],["Costo/Quote","costPerQuote",(v)=>v>0?money(v):"—",0]]:[])].filter(c=>!(soloG&&c[3]));
+        ["Landing page views","lpv",num,1],["Add to cart","atc",num,1],[DATA.msgLabel||"Mensajes","messages",num,gSplit?0:1],[DATA.leadLabel||"Leads","leads",num,0],["Costo/"+(DATA.leadShort||(DATA.leadLabel||"Lead").replace(/s$/,"")),"costPerLead",(v)=>v>0?money(v):"—",0],
+        ...(hasQ?[["Request quote","quotes",num,0],["Costo/Quote","costPerQuote",(v)=>v>0?money(v):"—",0]]:[])].filter(c=>!(soloG&&c[3]))
+        // Columnas del embudo que este cliente no mide (todo en 0): no se muestran.
+        .filter(c=>!["lpv","atc","messages"].includes(c[1])||DATA.campaignRows.some(r=>(r[c[1]]||0)>0));
       const celda=(x,c)=>c[3]&&x.g?'<td style="color:var(--faint)">—</td>':`<td${c[1]==="leads"||c[1]==="quotes"?' style="font-weight:600"':""}>${c[2](x[c[1]]||0)}</td>`;
       // Objetivo (clients.json → meta[].objetivos): Awareness va en su propia tabla, con alcance y frecuencia.
       const AW=/AWARENESS|ENGAGEMENT|REACH|VIDEO_VIEWS/;

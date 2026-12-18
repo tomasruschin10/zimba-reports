@@ -683,6 +683,40 @@
     "leadLabel": "Booking requests",
     "monedaUnica": "USD",
     "msgLabel": "Checkout iniciado",
+    "funnel": true,
+    "leadShort": "Booking"
+  },
+  {
+    "slug": "somosfeed",
+    "passwordEnv": "REPORTE_PASS_SOMOSFEED",
+    "name": "Somos Feed",
+    "usdRate": 1350,
+    "sources": {
+      "meta": {
+        "accounts": [
+          {
+            "id": "act_1927984371366715",
+            "label": "Meta Ads",
+            "mode": "leads",
+            "leadTypes": [
+              [
+                "onsite_conversion.messaging_conversation_started_7d"
+              ]
+            ],
+            "objetivos": true,
+            "embudo": true
+          }
+        ]
+      },
+      "google": {
+        "enabled": false,
+        "customerId": "",
+        "label": "Google",
+        "mode": "sales"
+      }
+    },
+    "leadLabel": "Conversaciones WhatsApp",
+    "leadShort": "Conversación",
     "funnel": true
   }
 ]

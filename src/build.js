@@ -325,6 +325,7 @@ async function buildClient(client) {
     marcaBlanca: !!client.marcaBlanca,
     monedaUnica: client.monedaUnica || "",
     leadLabel: client.leadLabel || "",
+    leadShort: client.leadShort || "",
     msgLabel: client.msgLabel || "",
     funnel: !!client.funnel,
     reachWin,
