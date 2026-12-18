@@ -150,7 +150,11 @@ const conObj = (adAccountId) => OBJ.has(String(adAccountId || "").replace(/^act_
 function objDe(r, adAccountId) {
   if (!conObj(adAccountId)) return {};
   // Seguidores de Instagram/página: Meta los reporta con distintos nombres de acción según la versión; tomamos el mayor.
-  const seg = Array.isArray(r.actions) ? Math.max(0, ...r.actions.filter((a) => /follow/i.test(a.action_type) && !/unfollow/i.test(a.action_type)).map((a) => Number(a.value) || 0)) : 0;
+  // Seguidores de Instagram: campo propio de Meta (instagram_profile_follow); si no viene, se busca en actions.
+  const igf = r.instagram_profile_follow;
+  const deCampo = Array.isArray(igf) ? igf.reduce((t, a) => t + (Number(a.value) || 0), 0) : Number(igf) || 0;
+  const deActions = Array.isArray(r.actions) ? Math.max(0, ...r.actions.filter((a) => /follow/i.test(a.action_type) && !/unfollow/i.test(a.action_type)).map((a) => Number(a.value) || 0)) : 0;
+  const seg = Math.max(deCampo, deActions);
   return { objective: r.objective || "", engagement: pickAction(r.actions, "post_engagement"), followers: seg };
 }
 // Alcance por ventana fija (alcance no se puede sumar por día): una consulta por ventana,
@@ -283,13 +287,23 @@ async function insights(params, ctx) {
   return filas;
 }
 
+// Pide seguidores de Instagram; si Meta rechaza ese campo, repite el pedido sin él (el reporte nunca se cae por esto).
+async function insightsConSeguidores(params, ctx) {
+  try { return await insights(params, ctx); }
+  catch (e) {
+    if (!params.fields.includes(",instagram_profile_follow")) throw e;
+    console.error("  ⚠ Meta no aceptó instagram_profile_follow, sigo sin seguidores:", e.message);
+    return insights({ ...params, fields: params.fields.replace(",instagram_profile_follow", "") }, ctx);
+  }
+}
+
 export async function fetchMetaCampaignDaily({ adAccountId, leadTypes }, since, until) {
   const { token, version } = base(adAccountId);
-  const rows = await insights({
+  const rows = await insightsConSeguidores({
     level: "campaign",
     time_increment: "1",
     time_range: JSON.stringify({ since, until }),
-    fields: "campaign_name,spend,impressions,clicks,inline_link_clicks,actions,action_values" + (conObj(adAccountId) ? ",objective" : ""),
+    fields: "campaign_name,spend,impressions,clicks,inline_link_clicks,actions,action_values" + (conObj(adAccountId) ? ",objective,instagram_profile_follow" : ""),
     limit: "500",
   }, { token, version, adAccountId });
   if (process.env.DEBUG_ACTIONS && String(adAccountId).includes(process.env.DEBUG_ACTIONS)) {
@@ -307,11 +321,11 @@ export async function fetchMetaCampaignDaily({ adAccountId, leadTypes }, since, 
 
 export async function fetchMetaAdDaily({ adAccountId, leadTypes }, since, until) {
   const { token, version } = base(adAccountId);
-  const rows = await insights({
+  const rows = await insightsConSeguidores({
     level: "ad",
     time_increment: "1",
     time_range: JSON.stringify({ since, until }),
-    fields: "ad_name,adset_name,campaign_name,spend,impressions,clicks,inline_link_clicks,actions,action_values" + (conObj(adAccountId) ? ",objective" : ""),
+    fields: "ad_name,adset_name,campaign_name,spend,impressions,clicks,inline_link_clicks,actions,action_values" + (conObj(adAccountId) ? ",objective,instagram_profile_follow" : ""),
     limit: "500",
   }, { token, version, adAccountId });
   return rows.map((r) => ({
