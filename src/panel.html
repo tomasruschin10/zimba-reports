@@ -134,6 +134,8 @@ a{color:inherit}
 .prop .why{font-size:13px;color:var(--muted);margin-top:3px}
 @media (max-width:520px){.k4{grid-template-columns:repeat(2,minmax(0,1fr))}.acc2{grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1fr))}.acc2 .h3m{display:none}}
 
+.bar1{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--faint);margin:4px 0 14px}.bar1 b{color:var(--ink);font-weight:600}
+.cl .hd .pill{flex:none}
 /* login */
 .login{max-width:380px;margin:14vh auto;background:var(--card);border-radius:26px;padding:34px 30px;text-align:center}
 .login .logo{justify-content:center;margin-bottom:18px}
@@ -333,18 +335,7 @@ function render(){
     <div class="side"><div class="logo"><i></i>Zimba <span>Agente</span></div><nav class="nav">${nav}</nav>
       ${COMPARTIDO?`<label class="who">Sos <input id="quien" value="${esc(getQuien())}" placeholder="tu nombre" onchange="setQuien(this.value)"></label>`:""}</div>
     <main class="main">
-      <section class="hero">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="vt ${peor}">${ESTADO[peor]}</span><span class="est">${fecha(DATA.dia)} · ${hora} hs ARG · 7 días vs 7 anteriores</span></div>
-        <h1>${titulo}</h1>
-        <div class="strip num">
-          <div class="stp urgente"><span>Urgentes</span><b>${u}</b></div>
-          <div class="stp atencion"><span>Para mirar</span><b>${a}</b></div>
-          <div class="stp ok"><span>Bien</span><b>${n("ok")}</b></div>
-          <div class="stp"><span>En objetivo</span><b>${conObj.filter(x=>x).length}<span style="display:inline;font-size:16px;color:var(--faint)"> / ${conObj.length}</span></b><small>${conObj.length?"clientes con objetivo cargado":"ningún objetivo cargado"}</small></div>
-          <div class="stp"><span>Propuestas abiertas</span><b>${props-resueltas}</b><small>${resueltas} resueltas hoy</small></div>
-        </div>
-      </section>
-      <div class="secth"><h2>Clientes</h2></div>
+      <div class="bar1"><span>${fecha(DATA.dia)} · ${hora} hs ARG · últimos 7 días vs 7 anteriores</span><span><b>${props-resueltas}</b> propuestas abiertas${conObj.length?` · <b>${conObj.filter(x=>x).length}/${conObj.length}</b> en objetivo`:""}</span></div>
       <div class="grid">${vis.map(tarjeta).join("")||`<div class="empty">Nada en esta categoría.</div>`}</div>
       <p class="foot">Solo lee y propone, no toca las cuentas.</p>
     </main>`;
