@@ -107,10 +107,24 @@ function serieYMes(rep, cfg) {
     const x = porDia.get(r.date); if (x) x.t += t;
     if (r.date >= mesIni && r.date <= AYER) mes.t += t; else if (r.date >= prevIni && r.date <= prevHasta) prev.t += t;
   }
+  // Semanas (8, la última termina ayer) y KPI principal del cliente.
+  const ventas = Object.values(modos).some((x) => (x || "sales") === "sales") && (rep.campaignRows || []).some((r) => (modos[r.account] || "sales") === "sales" && Number(r.revenue) > 0);
+  const semanas = [];
+  for (let w = 7; w >= 0; w--) semanas.push({ desde: addDays(AYER, -7 * w - 6), hasta: addDays(AYER, -7 * w), g: 0, r: 0, v: 0 });
+  for (const r of rep.campaignRows || []) {
+    const sw = semanas.find((x) => r.date >= x.desde && r.date <= x.hasta); if (!sw) continue;
+    const a = sumar(vacio(), r); sw.g += a.spend; sw.r += res(r); sw.v += a.revenue;
+  }
+  const val = (w) => (ventas ? (w.g > 0 ? w.v / w.g : null) : (w.r > 0 ? w.g / w.r : null));
+  const ult = semanas[7], prev4 = semanas.slice(3, 7).reduce((a, w) => ({ g: a.g + w.g, r: a.r + w.r, v: a.v + w.v }), { g: 0, r: 0, v: 0 });
+  const meta = ventas ? cfg.objetivo?.roas : cfg.objetivo?.cpl;
+  const kpi = { tipo: ventas ? "roas" : "cpl", nombre: ventas ? "ROAS" : "Costo por lead", volumen: ventas ? "Ventas" : "Leads",
+    valor: val(ult), promedio: val(prev4), meta: meta || null, vol: Math.round(ult.r), volProm: Math.round(prev4.r / 4) };
   const red = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? Math.round(v) : v]));
   const [y, mm] = HOY.split("-").map(Number);
   const diasMes = new Date(Date.UTC(y, mm, 0)).getUTCDate();
   return {
+    kpi, semanas: semanas.map((w) => ({ d: w.desde, g: Math.round(w.g), r: Math.round(w.r), v: Math.round(w.v) })),
     diario: [...porDia.values()].map(red),
     diarioCuenta: Object.fromEntries(Object.entries(porCuenta).map(([acc, m]) => [acc, [...porDia.keys()].map((d) => [Math.round(m[d]?.g || 0), Math.round(m[d]?.r || 0)])])),
     mes: { ...red(mes), dias: dMes, diasMes, prev: red(prev),
@@ -296,7 +310,7 @@ async function main() {
     }
     analisis ||= soloReglas(resumen);
     clientes.push({
-      slug: cfg.slug, nombre: cfg.name, reporte: `${REPORT_BASE}/${cfg.slug}.html`,
+      slug: cfg.slug, nombre: cfg.name, reporte: `${REPORT_BASE}/${cfg.slug}.html`, responsable: cfg.responsable || null,
       estado: ["ok", "atencion", "urgente"].includes(analisis.estado) ? analisis.estado : "atencion",
       titular: analisis.titular || "", hallazgos: analisis.hallazgos || [], propuestas: analisis.propuestas || [],
       reglas: resumen.flags, cuentas: resumen.cuentas, tienda: resumen.tienda, fuente, moneda: resumen.moneda, ...graf,

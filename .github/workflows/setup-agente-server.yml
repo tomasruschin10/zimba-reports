@@ -1,7 +1,7 @@
 name: Instalar servidor del agente (decisiones compartidas)
 # Deja corriendo en el droplet src/decisiones-server.js (systemd) detrás de Caddy
 # con HTTPS en <ip>.sslip.io. Idempotente: correrlo de nuevo actualiza el código.
-# El resultado (sin claves) queda en la rama diag-agente. Al final dispara el build.
+# Resultado (sin claves) en la rama diag-agente. Al final dispara el build del reporte.
 on:
   push:
     branches: [main]
