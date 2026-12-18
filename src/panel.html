@@ -126,6 +126,32 @@ a{color:inherit}
 .empty{color:var(--muted);padding:40px 0;text-align:center}
 @media (max-width:900px){.dgrid,.acct{grid-template-columns:1fr}.kb{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.pt .hm{display:none}.cl{padding:18px}}
+
+/* tabla compacta */
+.tw{background:var(--card);border-radius:20px;padding:6px 18px 10px;overflow-x:auto}
+.lt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13.5px;min-width:900px}
+.lt th{font-size:11px;color:var(--faint);font-weight:400;text-align:right;padding:12px 8px 8px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.lt th.l,.lt td.l{text-align:left}
+.lt td{padding:7px 8px;text-align:right;white-space:nowrap;vertical-align:middle}
+.lt tbody.cg{cursor:pointer}
+.lt tbody.cg td{border-top:1px solid var(--line)}
+.lt tbody.cg tr+tr td{border-top:0}
+.lt tbody.cg:hover td{background:#fafaf8}
+.lt .cn{font-weight:600;font-size:14px}
+.lt .cn small{display:block;font-weight:400;font-size:12px;color:var(--muted);max-width:230px;white-space:normal;line-height:1.3;margin-top:1px}
+.lt .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.dot.urgente{background:var(--bad)}.dot.atencion{background:var(--warn)}.dot.ok{background:var(--good)}
+.lt .v{font-weight:600;color:var(--ink)}
+.lt .u{font-size:11px;color:var(--faint);margin-left:3px}
+.lt .chip{margin-left:6px;font-size:11px}
+.lt .pl{display:inline-flex;align-items:center;gap:6px;color:#3f3f3f}.lt .pl i{width:8px;height:8px;border-radius:2px}
+.sp{width:110px;height:26px;display:block;margin-left:auto}
+.mo{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.mo .b{width:64px;height:6px;border-radius:99px;background:var(--soft);position:relative;overflow:visible}
+.mo .b i{display:block;height:100%;border-radius:99px}
+.mo .b em{position:absolute;top:-3px;bottom:-3px;width:1.5px;background:#111}
+.np2{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:99px;background:var(--viol);color:#fff;font-size:12px;font-weight:600;padding:0 6px}
+.np2.z{background:var(--soft);color:var(--faint)}
 /* login */
 .login{max-width:380px;margin:14vh auto;background:var(--card);border-radius:26px;padding:34px 30px;text-align:center}
 .login .logo{justify-content:center;margin-bottom:18px}
@@ -269,6 +295,33 @@ function enObjetivo(c){const M=c.mes,o=M?.objetivo||{}; if(!M||!(o.facturacion||
 const serieTotal=(c)=>c.diario;
 const abiertasDe=(c)=>(c.propuestas||[]).filter((_,i)=>!DEC[`${DATA.dia}|${c.slug}|${i}`]).length;
 
+
+// ── Lista compacta: una fila por cuenta, agrupadas por cliente ───────────
+function spk(c){const d=c.diario; if(!d||!d.length) return "";
+  const W=110,H=26,n=d.length,mr=Math.max(...d.map(x=>x.r),1),mg=Math.max(...d.map(x=>x.g),1);
+  const bars=d.map((x,i)=>{const h=x.g/mg*(H-2);return `<rect x="${(i*W/n).toFixed(1)}" y="${(H-h).toFixed(1)}" width="${(W/n*.7).toFixed(1)}" height="${h.toFixed(1)}" fill="${i>=n-7?"#d9cffa":"#ececea"}"/>`;}).join("");
+  const pts=d.map((x,i)=>`${(i*W/n+W/n/2).toFixed(1)},${(H-2-x.r/mr*(H-6)).toFixed(1)}`).join(" ");
+  return `<svg class="sp" viewBox="0 0 ${W} ${H}">${bars}<polyline points="${pts}" fill="none" stroke="#5b3bc4" stroke-width="1.5"/></svg>`;}
+function moCel(c){const M=c.mes; if(!M) return "–"; const o=M.objetivo||{};
+  const proy=(x)=>M.dias>0?x/M.dias*M.diasMes:0, fact=M.t>0?M.t:M.v;
+  const [act,obj]=o.facturacion?[fact,o.facturacion]:o.resultados?[M.r,o.resultados]:[null,null];
+  if(obj){const p=act/obj, pr=proy(act)/obj, col=pr>=1?"var(--good)":pr<.85?"var(--bad)":"var(--viol)";
+    return `<div class="mo" title="Lleva ${Math.round(p*100)}% del objetivo; proyecta ${Math.round(pr*100)}%"><div class="b"><i style="width:${Math.min(p*100,100)}%;background:${col}"></i><em style="left:${M.dias/M.diasMes*100}%"></em></div><span class="v" style="color:${col}">${Math.round(pr*100)}%</span></div>`;}
+  const d=pct(M.r,M.prev.r); return `<span title="${lblRes(c)} del mes vs mismos días del mes pasado">${num(M.r)} ${chip(d,false)}</span>`;}
+function lista(cs){
+  const hayRoas=cs.some(c=>(c.cuentas||[]).some(a=>a.ultimos7?.roas!=null));
+  const body=cs.map(c=>{const ac=c.cuentas?.length?c.cuentas:[{cuenta:"–",plataforma:"",ultimos7:{}}], n=ac.length, ab=abiertasDe(c), mon=c.moneda;
+    return `<tbody class="cg" onclick="abrir('${c.slug}')">`+ac.map((a,i)=>{const u=a.ultimos7||{},v=u.vsSemanaAnterior||{};
+      return `<tr>${i===0?`<td class="l" rowspan="${n}"><div class="cn"><span class="dot ${c.estado}"></span>${esc(c.nombre)}<small>${esc(c.titular)}</small></div></td>`:""}
+        <td class="l"><span class="pl"><i class="${platCls(a.plataforma)}"></i>${esc(a.plataforma||a.cuenta)}</span></td>
+        <td><span class="v">${m(u.gasto,mon)}</span>${chip(v.gasto,null)}</td>
+        <td><span class="v">${num(u.resultados)}</span><span class="u">${metr(a).toLowerCase()}</span>${chip(v.resultados,false)}</td>
+        <td><span class="v">${m(u.costoPorResultado,mon)}</span>${chip(v.costoPorResultado,true)}</td>
+        ${hayRoas?`<td><span class="v">${roasTxt(u.roas)}</span>${u.roas!=null?chip(v.roas,false):""}</td>`:""}
+        ${i===0?`<td rowspan="${n}">${spk(c)}</td><td rowspan="${n}">${moCel(c)}</td><td rowspan="${n}"><span class="np2 ${ab?"":"z"}" title="Propuestas sin resolver">${ab}</span></td>`:""}</tr>`;}).join("")+`</tbody>`;}).join("");
+  return `<div class="tw"><table class="lt"><thead><tr><th class="l">Cliente</th><th class="l">Plataforma</th><th>Inversión 7d</th><th>Resultado 7d</th><th>Costo x result.</th>${hayRoas?"<th>ROAS</th>":""}<th>30 días</th><th>Mes</th><th>Prop.</th></tr></thead>${body}</table></div>`;
+}
+
 // ── Tarjeta de la lista ───────────────────────────────────────────────────
 function tarjeta(c){
   const np=(c.propuestas||[]).length, ab=abiertasDe(c);
@@ -345,7 +398,8 @@ function render(){
       ${COMPARTIDO?`<label class="who">Sos <input id="quien" value="${esc(getQuien())}" placeholder="tu nombre" onchange="setQuien(this.value)"></label>`:""}</div>
     <main class="main">${cli?detalle(cli):`
       <div class="bar1"><span>${fecha(DATA.dia)} · ${hora} hs ARG · cada cliente: últimos 7 días vs los 7 anteriores</span><span><b>${abiertas}</b> propuestas sin resolver${conObj.length?` · <b>${conObj.filter(x=>x).length}/${conObj.length}</b> en objetivo`:""}</span></div>
-      <div class="grid">${vis.map(tarjeta).join("")||`<div class="empty">Nada en esta categoría.</div>`}</div>
+      ${vis.length?lista(vis):`<div class="empty">Nada en esta categoría.</div>`}
+      <p class="note" style="margin-top:8px">% = contra los 7 días anteriores · Mes = % del objetivo que proyecta al cierre (o resultados vs mismos días del mes pasado si no hay objetivo) · tocá un cliente para ver todo</p>
       <p class="foot">Solo lee y propone, no toca las cuentas.</p>`}</main>`;
   document.querySelectorAll(".cl").forEach(el=>el.addEventListener("keydown",e=>{if(e.key==="Enter")el.click();}));
 }
