@@ -218,10 +218,10 @@ function derive(a){
     costPerLead:leads>0?spend/leads:0, costPerMsg:messages>0?spend/messages:0};
 }
 function sumRows(rows){
-  const a={spend:0,revenue:0,purchases:0,clicks:0,impressions:0,leads:0,messages:0,linkClicks:0,lpv:0,atc:0,quotes:0,engagement:0};
-  for(const r of rows){a.spend+=toView(r.spend,r.cur);a.revenue+=toView(r.revenue,r.cur);a.purchases+=r.purchases;a.clicks+=r.clicks;a.impressions+=r.impressions;a.leads+=(r.leads||0);a.messages+=(r.messages||0);a.linkClicks+=(r.linkClicks??r.clicks??0);a.lpv+=(r.lpv||0);a.atc+=(r.atc||0);a.quotes+=(r.quotes||0);a.engagement+=(r.engagement||0);}
+  const a={spend:0,revenue:0,purchases:0,clicks:0,impressions:0,leads:0,messages:0,linkClicks:0,lpv:0,atc:0,quotes:0,engagement:0,followers:0};
+  for(const r of rows){a.spend+=toView(r.spend,r.cur);a.revenue+=toView(r.revenue,r.cur);a.purchases+=r.purchases;a.clicks+=r.clicks;a.impressions+=r.impressions;a.leads+=(r.leads||0);a.messages+=(r.messages||0);a.linkClicks+=(r.linkClicks??r.clicks??0);a.lpv+=(r.lpv||0);a.atc+=(r.atc||0);a.quotes+=(r.quotes||0);a.engagement+=(r.engagement||0);a.followers+=(r.followers||0);}
   const o=derive(a);o.linkClicks=a.linkClicks;o.lpv=a.lpv;o.atc=a.atc;o.linkCtr=a.impressions>0?a.linkClicks/a.impressions*100:0;
-  o.quotes=a.quotes;o.costPerQuote=a.quotes>0?a.spend/a.quotes:0;o.engagement=a.engagement;o.cpm=a.impressions>0?a.spend/a.impressions*1000:0;
+  o.quotes=a.quotes;o.costPerQuote=a.quotes>0?a.spend/a.quotes:0;o.engagement=a.engagement;o.followers=a.followers;o.costPerFollower=a.followers>0?a.spend/a.followers:0;o.costPerEng=a.engagement>0?a.spend/a.engagement:0;o.cpm=a.impressions>0?a.spend/a.impressions*1000:0;
   o.cpcLink=a.linkClicks>0?a.spend/a.linkClicks:0;return o;
 }
 const inRange=(d,f,t)=>d>=f&&d<=t;
@@ -572,14 +572,23 @@ function render(){
         tot.spendForm=sL;tot.spendMsg=sM;tot.costPerLead=tot.leads>0?sL/tot.leads:0;tot.costPerMsg=tot.messages>0?sM/tot.messages:0;};
       partir(cRows,t);partir(prevRows,tPrev);
     }
+    // Si los mensajes son lo mismo que los leads (ej. Somos Feed: el lead ES la conversación de WhatsApp), no se repiten.
+    const msgIgualLeads=hasForm&&hasMsg&&cRows.every(r=>(r.leads||0)===(r.messages||0));
+    // Seguidores e interacciones (cuentas con objetivos, ej. Somos Feed).
+    const conSeg=DATA.campaignRows.some(r=>acctOk(r)&&r.followers!=null);
     kpis=[
       {l:"Inversión",v:money(t.spend),c:t.spend,p:tPrev.spend,dir:0},
       ...(hasForm?[{l:"Leads",v:num(t.leads),c:t.leads,p:tPrev.leads,dir:1},
-      {l:hasMsg?"$/Form":"Costo por lead",v:money(t.costPerLead),c:t.costPerLead,p:tPrev.costPerLead,dir:-1}]:[]),
-      ...(hasMsg?[{l:"Mensajes",v:num(t.messages),c:t.messages,p:tPrev.messages,dir:1},
+      {l:DATA.leadShort?"Costo por "+DATA.leadShort.toLowerCase():hasMsg?"$/Form":"Costo por lead",v:money(t.costPerLead),c:t.costPerLead,p:tPrev.costPerLead,dir:-1}]:[]),
+      ...(hasMsg&&!msgIgualLeads?[{l:"Mensajes",v:num(t.messages),c:t.messages,p:tPrev.messages,dir:1},
       {l:"Costo por mensaje",v:money(t.costPerMsg),c:t.costPerMsg,p:tPrev.costPerMsg,dir:-1}]:[]),
       ...(DATA.campaignRows.some(r=>acctOk(r)&&r.quotes!=null)?[{l:"Request quote",v:num(t.quotes),c:t.quotes,p:tPrev.quotes,dir:1},
       {l:"Costo por quote",v:t.quotes>0?money(t.costPerQuote):"—",c:t.costPerQuote,p:tPrev.costPerQuote,dir:-1}]:[]),
+      ...(conSeg?(()=>{const a=sumRows(cRows),b=sumRows(prevRows);return[
+      {l:"Seguidores",v:num(a.followers),c:a.followers,p:b.followers,dir:1},
+      {l:"Costo por seguidor",v:a.followers>0?money(a.costPerFollower):"—",c:a.costPerFollower,p:b.costPerFollower,dir:-1},
+      {l:"Interacciones",v:num(a.engagement),c:a.engagement,p:b.engagement,dir:1},
+      {l:"Costo por interacción",v:a.engagement>0?money2(a.costPerEng):"—",c:a.costPerEng,p:b.costPerEng,dir:-1}];})():[]),
       {l:"CTR",v:dec(t.ctr,1)+"%",c:t.ctr,p:tPrev.ctr,dir:1},
       {l:"CPC",v:money2(t.cpc),c:t.cpc,p:tPrev.cpc,dir:-1},
     ];

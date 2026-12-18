@@ -149,7 +149,9 @@ export function registrarObjetivos(adAccountId) { OBJ.add(String(adAccountId).re
 const conObj = (adAccountId) => OBJ.has(String(adAccountId || "").replace(/^act_/, ""));
 function objDe(r, adAccountId) {
   if (!conObj(adAccountId)) return {};
-  return { objective: r.objective || "", engagement: pickAction(r.actions, "post_engagement") };
+  // Seguidores de Instagram/página: Meta los reporta con distintos nombres de acción según la versión; tomamos el mayor.
+  const seg = Array.isArray(r.actions) ? Math.max(0, ...r.actions.filter((a) => /follow/i.test(a.action_type) && !/unfollow/i.test(a.action_type)).map((a) => Number(a.value) || 0)) : 0;
+  return { objective: r.objective || "", engagement: pickAction(r.actions, "post_engagement"), followers: seg };
 }
 // Alcance por ventana fija (alcance no se puede sumar por día): una consulta por ventana,
 // a nivel campaña y anuncio. windows = [{key, since, until}].
