@@ -59,6 +59,8 @@ function sumar(acc, r) {
   return acc;
 }
 const resultados = (a, modo) => (modo === "sales" ? a.purchases : a.leads + a.messages + a.purchases);
+// Monto con su moneda, para que los textos no digan "gastó 1218" sin aclarar si son pesos o dólares.
+const plata = (n) => `${VISTA === "USD" ? "US$ " : "$"}${Math.round(n || 0).toLocaleString("es-AR")}`;
 const pct = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : a > 0 ? null : 0);
 const r2 = (n) => Math.round(n * 100) / 100;
 
@@ -169,17 +171,17 @@ function resumir(rep) {
     });
 
     // Reglas fijas: lo obvio, sin IA.
-    if (promDiaP > 0 && ayer.spend === 0) flags.push({ nivel: "urgente", texto: `${acc}: ayer no gastó nada (venía gastando ${Math.round(promDiaP)} por día).` });
+    if (promDiaP > 0 && ayer.spend === 0) flags.push({ nivel: "urgente", texto: `${acc}: ayer no gastó nada (venía gastando ${plata(promDiaP)} por día).` });
     if (mp.gasto > 0 && mu.gasto > mp.gasto * 1.5) flags.push({ nivel: "atencion", texto: `${acc}: el gasto subió ${pct(mu.gasto, mp.gasto)}% contra la semana anterior.` });
     if (mp.costoPorResultado && mu.costoPorResultado && mu.costoPorResultado > mp.costoPorResultado * 1.4 && mu.gasto > 0)
-      flags.push({ nivel: "atencion", texto: `${acc}: el costo por resultado subió ${pct(mu.costoPorResultado, mp.costoPorResultado)}% (${mp.costoPorResultado} → ${mu.costoPorResultado}).` });
-    if (mu.gasto > 0 && mu.resultados === 0) flags.push({ nivel: "urgente", texto: `${acc}: gastó ${mu.gasto} en 7 días y no trajo resultados.` });
+      flags.push({ nivel: "atencion", texto: `${acc}: el costo por resultado subió ${pct(mu.costoPorResultado, mp.costoPorResultado)}% (${plata(mp.costoPorResultado)} → ${plata(mu.costoPorResultado)}).` });
+    if (mu.gasto > 0 && mu.resultados === 0) flags.push({ nivel: "urgente", texto: `${acc}: gastó ${plata(mu.gasto)} en 7 días y no trajo resultados.` });
     if (modo === "sales" && mp.roas && mu.roas != null && mu.roas < mp.roas * 0.7)
       flags.push({ nivel: "atencion", texto: `${acc}: el ROAS bajó de ${mp.roas} a ${mu.roas}.` });
     const cpr = mu.costoPorResultado || mp.costoPorResultado;
     for (const c of campanas) {
       if (cpr && c.resultados === 0 && c.gasto > cpr * 2)
-        flags.push({ nivel: "atencion", texto: `${acc} · «${c.nombre}»: gastó ${c.gasto} sin resultados (más del doble del costo por resultado de la cuenta).` });
+        flags.push({ nivel: "atencion", texto: `${acc} · «${c.nombre}»: gastó ${plata(c.gasto)} sin resultados (más del doble del costo por resultado de la cuenta).` });
     }
   }
 
@@ -216,10 +218,11 @@ Reglas:
 - Si hubo cambios recientes listados, tenelos en cuenta antes de concluir.
 - No tocás campañas: proponés. Cada propuesta tiene que poder hacerse en Ads Manager hoy, en un paso.
 - Si está todo normal, decilo y no inventes propuestas.
+- Los montos siempre con moneda: "$" para pesos y "US$" para dólares (la moneda del resumen).
 
 Respondé SOLO un JSON válido, sin texto alrededor, con esta forma:
 {"estado":"ok"|"atencion"|"urgente",
- "titular":"MÁXIMO 5 palabras, con un número (ej: \"Costo por venta +45%\", \"Google sin gastar ayer\", \"Semana estable\")",
+ "titular":"MÁXIMO 6 palabras: EL problema que justifica el estado, con su monto y moneda (ej: \"Google: US$ 1.218 sin leads\", \"Google sin gastar ayer\", \"Voge: $145.837 sin leads\", \"Semana estable\"). NO pongas porcentajes de cambio: el panel ya muestra el costo por resultado o el ROAS contra el promedio de 4 semanas y un % distinto confunde",
  "hallazgos":["máximo 2, cada uno de máximo 10 palabras, con números"],
  "propuestas":[{"accion":"verbo + qué, máximo 8 palabras","donde":"cuenta · campaña, corto","por_que":"el dato, máximo 8 palabras","impacto":"alto"|"medio"|"bajo"}]}
 Máximo 3 propuestas. Nada de frases largas: lo van a leer rápido en un panel.`;
