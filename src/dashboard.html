@@ -7,9 +7,9 @@
 <link rel="icon" id="fav" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root{--bg:#f6f7f9;--surface:#fff;--surface-2:#f0f2f5;--border:#e4e7ec;--ink:#1a1d23;--muted:#697586;--faint:#98a2b3;--pos:#16a34a;--neg:#dc2626;--accent:#2563eb;--sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+  :root{--bg:#f4f4f2;--surface:#fff;--surface-2:#f3f3f1;--border:#ececea;--ink:#111;--muted:#6b6b6b;--faint:#8f8f8f;--pos:#1f9d55;--neg:#d64535;--accent:#7c4dff;--sans:Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;padding:clamp(20px,4vw,48px);line-height:1.45;font-variant-numeric:tabular-nums}
   .wrap{max-width:1180px;margin:0 auto}
@@ -106,6 +106,28 @@
   details.sx-det{margin-top:12px}
   details.sx-det summary{cursor:pointer;font-size:13px;color:var(--accent);font-weight:500;list-style:none}
   details.sx-det summary::-webkit-details-marker{display:none}
+
+  /* ── Estilo Zambi (mismo lenguaje que el panel del agente) ── */
+  body{font-size:15px}
+  header{border-bottom:0;padding-bottom:8px}
+  header h1{font-weight:600;letter-spacing:-.03em}
+  .pill{border:0;background:#ececea;color:#3f3f3f;border-radius:99px;padding:6px 14px;font-size:13.5px}
+  .pill:hover{color:#111;border:0}
+  .pill.on{background:#111;color:#f4f4f2;border:0}
+  select,.dt{border:0;background:#ececea;border-radius:99px;padding:7px 14px}
+  .eyebrow{font-size:15px;font-weight:600;letter-spacing:-.01em;margin:36px 0 12px}
+  .metric,.card,.tblcard,.cruce,.sx-hero,.sx-kpi,.sx-pc,.aviso{border:0;border-radius:20px}
+  .metric{padding:16px 18px}
+  .metric .value{font-weight:600;letter-spacing:-.02em}
+  .tblcard{padding:4px 6px}
+  thead th{border-bottom:1px solid var(--border);color:var(--faint);font-weight:500}
+  tbody td{border-bottom:1px solid #f3f3f1}
+  tbody tr:last-child td{border-bottom:0}
+  tfoot td{border-top:1px solid var(--border);font-weight:600}
+  tbody tr:hover td{background:#f7f7f5}
+  .aviso{border-left:0;background:#f1edff;color:#4b2bb3}
+  .perdidas{border:0;border-radius:20px}
+  footer{color:var(--faint)}
 </style>
 </head>
 <body>
@@ -149,7 +171,7 @@ const THEMES={
 };
 THEMES["chillout-uruguay"]={...THEMES.chillout,tag:"Uruguay"};
 const TH=Object.assign({
-  line:"#2563eb", soft:"#c7d2fe", hi:"#eff6ff", grid:"#e4e7ec", axis:"#98a2b3",
+  line:"#7c4dff", soft:"#d9ccff", hi:"#f1edff", grid:"#ececea", axis:"#8f8f8f",
   gcolors:{female:"#4c1d95",male:"#8b5cf6",unknown:"#c4b5fd"},
   dev:["#6d28d9","#8b5cf6","#a78bfa","#c4b5fd","#ddd6fe","#ede9fe"],
 },THEMES[slug]||{});
