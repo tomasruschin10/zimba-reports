@@ -94,9 +94,11 @@ function serieYMes(rep, cfg) {
   const prevIni = addDays(mesIni, -1).slice(0, 7) + "-01";
   const prevHasta = addDays(prevIni, Math.max(dMes, 1) - 1);
   const mes = { g: 0, r: 0, v: 0, t: 0 }, prev = { g: 0, r: 0, v: 0, t: 0 };
+  const porCuenta = {};
   for (const r of rep.campaignRows || []) {
     const a = sumar(vacio(), r), rr = res(r);
-    const x = porDia.get(r.date); if (x) { x.g += a.spend; x.r += rr; x.v += a.revenue; }
+    const x = porDia.get(r.date); if (x) { x.g += a.spend; x.r += rr; x.v += a.revenue;
+      const pc = (porCuenta[r.account] ||= {}); const y = (pc[r.date] ||= { g: 0, r: 0 }); y.g += a.spend; y.r += rr; }
     const m = r.date >= mesIni && r.date <= AYER ? mes : r.date >= prevIni && r.date <= prevHasta ? prev : null;
     if (m) { m.g += a.spend; m.r += rr; m.v += a.revenue; }
   }
@@ -110,6 +112,7 @@ function serieYMes(rep, cfg) {
   const diasMes = new Date(Date.UTC(y, mm, 0)).getUTCDate();
   return {
     diario: [...porDia.values()].map(red),
+    diarioCuenta: Object.fromEntries(Object.entries(porCuenta).map(([acc, m]) => [acc, [...porDia.keys()].map((d) => [Math.round(m[d]?.g || 0), Math.round(m[d]?.r || 0)])])),
     mes: { ...red(mes), dias: dMes, diasMes, prev: red(prev),
       objetivo: { facturacion: cfg.objetivoMensual || null, inversion: cfg.presupuestoMensual || null, resultados: cfg.objetivoResultados || null } },
   };
@@ -145,7 +148,7 @@ function resumir(rep) {
       .slice(0, 10);
 
     cuentas.push({
-      cuenta: acc, plataforma: plataforma(acc), modo: modo === "sales" ? "ventas" : "leads/mensajes",
+      cuenta: acc, plataforma: plataforma(acc), modo: modo === "sales" ? "ventas" : "leads/mensajes", metrica: modo === "sales" ? "Compras" : "Leads",
       ultimos7: comparar(mu, mp), ayer: metricas(ayer, modo), campanas,
     });
 
@@ -210,7 +213,7 @@ async function analizarConClaude(resumen) {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
-      model: MODEL, max_tokens: 2000, system: SISTEMA,
+      model: MODEL, max_tokens: 4000, system: SISTEMA,
       messages: [{ role: "user", content: `Resumen del cliente (montos en ${resumen.moneda}):\n${JSON.stringify(resumen)}` }],
     }),
     signal: AbortSignal.timeout(120000),
@@ -285,7 +288,7 @@ async function main() {
     const graf = serieYMes(rep, cfg);
     let analisis, fuente = "reglas";
     if (usarIA) {
-      try { analisis = await analizarConClaude(resumen); fuente = "ia";
+      try { analisis = await analizarConClaude(resumen).catch(() => analizarConClaude(resumen)); fuente = "ia";
         tokens.input += analisis.uso?.input_tokens || 0; tokens.output += analisis.uso?.output_tokens || 0; }
       catch (e) { console.error(`  ⚠ ${cfg.slug}: Claude falló (${e.message}), quedan las reglas fijas`); }
     }
