@@ -144,7 +144,12 @@ function resumir(rep) {
 
   for (const acc of rep.accounts || []) {
     const modo = rep.accountModes?.[acc] || "sales";
-    const filas = (rep.campaignRows || []).filter((r) => r.account === acc);
+    // Campañas de awareness / interacción (solo cuentas con objetivos en clients.json): no buscan
+    // leads ni ventas, así que no cuentan para "gastó sin resultados"; van aparte, solo con su gasto.
+    const AW = /AWARENESS|ENGAGEMENT|REACH|VIDEO_VIEWS/;
+    const todas = (rep.campaignRows || []).filter((r) => r.account === acc);
+    const filas = todas.filter((r) => !(r.objective && AW.test(r.objective)));
+    const awareness = todas.filter((r) => r.objective && AW.test(r.objective));
     const u = filas.filter((r) => enRango(r, U7)).reduce(sumar, vacio());
     const p = filas.filter((r) => enRango(r, P7)).reduce(sumar, vacio());
     const ayer = filas.filter((r) => r.date === AYER).reduce(sumar, vacio());
@@ -168,6 +173,11 @@ function resumir(rep) {
     cuentas.push({
       cuenta: acc, plataforma: plataforma(acc), modo: modo === "sales" ? "ventas" : "leads/mensajes", metrica: modo === "sales" ? "Compras" : "Leads",
       ultimos7: comparar(mu, mp), ayer: metricas(ayer, modo), campanas,
+      ...(awareness.length ? { awareness: {
+        nota: "Campañas de awareness/interacción: no buscan leads ni ventas, no las evalúes por resultados.",
+        gastoUltimos7: Math.round(awareness.filter((r) => enRango(r, U7)).reduce(sumar, vacio()).spend),
+        gastoSemanaAnterior: Math.round(awareness.filter((r) => enRango(r, P7)).reduce(sumar, vacio()).spend),
+      } } : {}),
     });
 
     // Reglas fijas: lo obvio, sin IA.
