@@ -148,8 +148,11 @@ function resumir(rep) {
     // leads ni ventas, así que no cuentan para "gastó sin resultados"; van aparte, solo con su gasto.
     const AW = /AWARENESS|ENGAGEMENT|REACH|VIDEO_VIEWS/;
     const todas = (rep.campaignRows || []).filter((r) => r.account === acc);
-    const filas = todas.filter((r) => !(r.objective && AW.test(r.objective)));
-    const awareness = todas.filter((r) => r.objective && AW.test(r.objective));
+    const resC = new Map();
+    todas.forEach((r) => resC.set(r.campaign_name, (resC.get(r.campaign_name) || 0) + (r.leads || 0) + (r.messages || 0) + (r.quotes || 0) + (r.purchases || 0)));
+    const esAw = (r) => r.objective && AW.test(r.objective) && !(/ENGAGEMENT/.test(r.objective) && (resC.get(r.campaign_name) || 0) >= 3);
+    const filas = todas.filter((r) => !esAw(r));
+    const awareness = todas.filter(esAw);
     const u = filas.filter((r) => enRango(r, U7)).reduce(sumar, vacio());
     const p = filas.filter((r) => enRango(r, P7)).reduce(sumar, vacio());
     const ayer = filas.filter((r) => r.date === AYER).reduce(sumar, vacio());

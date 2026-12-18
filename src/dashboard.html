@@ -638,7 +638,9 @@ function render(){
       // Objetivo (clients.json → meta[].objetivos): Awareness va en su propia tabla, con alcance y frecuencia.
       const AW=/AWARENESS|ENGAGEMENT|REACH|VIDEO_VIEWS/;
       const hasObj=!soloG&&DATA.campaignRows.some(r=>r.objective!=null);
-      const isAw=(r)=>hasObj&&!!r.objective&&AW.test(r.objective);
+      // Una campaña de interacción que trae 3+ mensajes/leads (ej. WhatsApp con objetivo Engagement) es de conversión.
+      const resC=new Map();DATA.campaignRows.forEach(r=>resC.set(r.campaign_name,(resC.get(r.campaign_name)||0)+(r.leads||0)+(r.messages||0)+(r.quotes||0)+(r.purchases||0)));
+      const isAw=(r)=>hasObj&&!!r.objective&&AW.test(r.objective)&&!(/ENGAGEMENT/.test(r.objective)&&(resC.get(r.campaign_name)||0)>=3);
       const cAll2=DATA.campaignRows.filter(r=>acctOk(r)&&brandOk(r)&&activeOk(r)&&inRange(r.date,R.from,R.to)&&!isAw(r));
       const byF=sortRows([...groupBy(cAll2,"campaign_name").entries()].map(([name,rows])=>({name,g:rows.every(r=>isGoogleAcct(r.account)),...sumRows(rows)})),sortCamp);
       campHead=th("Campaña","name",sortCamp,"sortByCamp","left")+cols.map(c=>th(c[0],c[1],sortCamp,"sortByCamp")).join("");
