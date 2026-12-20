@@ -46,6 +46,8 @@ const HORA_IA = 6;         // desde qué hora ARG puede correr la IA
 const MAX_LLAMADAS = 2;    // tope de llamadas a Claude por cliente y por día (la segunda es el reintento)
 const MAX_DIAS_IA = 4;     // un análisis más viejo que esto no se reusa (cubre fin de semana y un feriado)
 const MODEL = process.env.AGENTE_MODEL || "claude-sonnet-5-5";
+// El repo es público y los logs de Actions también: ahí no se escribe cómo viene cada cliente.
+const LOG_PUBLICO = !!process.env.GITHUB_ACTIONS;
 const PANEL_URL = "https://reportes.zimba.com.ar/panel.html";
 const REPORT_BASE = "https://reportes.zimba.com.ar";
 
@@ -326,7 +328,7 @@ async function avisarSlack(clientes) {
   const urg = clientes.filter((c) => c.estado === "urgente").length;
   const ate = clientes.filter((c) => c.estado === "atencion").length;
   const text = `*Agente Zimba · ${HOY}* — ${urg} urgente${urg === 1 ? "" : "s"}, ${ate} para mirar\n${lineas.join("\n")}\n<${PANEL_URL}|Abrir el panel>`;
-  if (!hook || DRY) { console.log(`\n(Slack en seco)\n${text}`); return; }
+  if (!hook || DRY) { console.log(LOG_PUBLICO ? "(Slack en seco)" : `\n(Slack en seco)\n${text}`); return; }
   const res = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
   if (!res.ok) throw new Error(`Slack ${res.status}: ${await res.text()}`);
   console.log("  💬 resumen mandado a Slack");
@@ -376,7 +378,7 @@ async function main() {
       titular: analisis.titular || "", hallazgos: analisis.hallazgos || [], propuestas: analisis.propuestas || [],
       reglas: resumen.flags, cuentas: resumen.cuentas, tienda: resumen.tienda, fuente, analisisDia, moneda: resumen.moneda, ...graf,
     });
-    console.log(`  ✓ ${cfg.slug}: ${analisis.estado} — ${analisis.titular} (${fuente}, ${analisisDia})`);
+    console.log(`  ✓ ${cfg.slug}${LOG_PUBLICO ? "" : `: ${analisis.estado} — ${analisis.titular}`} (${fuente}, ${analisisDia})`);
   }
 
   // Servidor de decisiones compartidas (lo instala setup-agente-server.yml).

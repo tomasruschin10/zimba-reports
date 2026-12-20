@@ -285,7 +285,7 @@ async function buildClient(client) {
       tienda = await fetchTiendanube({ storeId: tn.storeId, tokenEnv: tn.tokenEnv, slug: tn.slug }, since, until);
       const tot = tienda.daily.reduce((a, r) => a + r.orders, 0);
       const lost = tienda.lost.reduce((a, r) => a + r.orders, 0);
-      console.log(`  ${client.slug}/TiendaNube: ${tot} órdenes pagadas, ${lost} perdidas, ${tienda.products.length} productos`);
+      console.log(process.env.GITHUB_ACTIONS ? `  ${client.slug}/TiendaNube: ok` : `  ${client.slug}/TiendaNube: ${tot} órdenes pagadas, ${lost} perdidas, ${tienda.products.length} productos`); // logs públicos: sin números
     } catch (e) {
       console.warn(`  Tienda Nube: ${e.message}`);
     }

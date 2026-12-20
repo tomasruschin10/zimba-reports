@@ -38,6 +38,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TZ = "America/Argentina/Buenos_Aires";
 const ARGS = new Set(process.argv.slice(2));
 const DRY = ARGS.has("--dry");
+// El repo es público y los logs de Actions también: ahí no se escriben números ni alertas de clientes.
+const LOG_PUBLICO = !!process.env.GITHUB_ACTIONS;
 const TEST = ARGS.has("--test");
 const REGLAS = ARGS.has("--reglas");
 const STATE_PATH = process.env.ALERTS_STATE_PATH || join(homedir(), ".zimba-alerts", "state.json");
@@ -275,7 +277,7 @@ async function mandar(client, asunto, cuerpo) {
     const text = `*${client.name} · ${asunto}*  <${REPORT_BASE}/${client.slug}.html|reporte>${cuerpo ? `\n${cuerpo}` : ""}`;
     const res = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
     if (!res.ok) throw new Error(`Slack ${res.status}: ${await res.text()}`);
-    console.log(`  💬 Slack: ${asunto}`);
+    console.log(LOG_PUBLICO ? "  💬 Slack: aviso mandado" : `  💬 Slack: ${asunto}`);
     return true;
   }
   const to = client.alerts.to || [];
@@ -287,7 +289,7 @@ async function mandar(client, asunto, cuerpo) {
     ? { host: process.env.SMTP_HOST || "smtp-relay.brevo.com", port: Number(process.env.SMTP_PORT || 587), secure: false, auth: { user: SMTP_USER, pass: SMTP_PASS } }
     : GMAIL_USER && GMAIL_APP_PASSWORD ? { service: "gmail", auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD.replace(/\s/g, "") } } : null;
   if (DRY || !smtp || !MAIL_FROM) {
-    console.log(`  ✉ (seco) → ${to.join(", ")}\n    ${subject}\n    ${full.replace(/\n/g, "\n    ")}`);
+    console.log(LOG_PUBLICO ? "  ✉ (seco): hay un aviso" : `  ✉ (seco) → ${to.join(", ")}\n    ${subject}\n    ${full.replace(/\n/g, "\n    ")}`);
     return false;
   }
   if (!transport) {
@@ -295,7 +297,7 @@ async function mandar(client, asunto, cuerpo) {
     transport = nm.createTransport(smtp);
   }
   await transport.sendMail({ from: MAIL_FROM, to, subject, text: full });
-  console.log(`  ✉ enviado → ${to.join(", ")}: ${subject}`);
+  console.log(LOG_PUBLICO ? "  ✉ enviado" : `  ✉ enviado → ${to.join(", ")}: ${subject}`);
   return true;
 }
 
@@ -343,10 +345,10 @@ async function main() {
     }
     let reales = null;
     if (client.alerts.leadsBigQuery) {
-      try { reales = await leadsPorDia(client.alerts.leadsBigQuery, addDays(HOY, -8)); console.log(`  BigQuery leads ayer: ${reales[AYER]?.total || 0}`); }
+      try { reales = await leadsPorDia(client.alerts.leadsBigQuery, addDays(HOY, -8)); console.log(LOG_PUBLICO ? "  BigQuery: ok" : `  BigQuery leads ayer: ${reales[AYER]?.total || 0}`); }
       catch (e) { errores.push(`Leads reales (BigQuery): ${e.message}`); }
     }
-    for (const cta of cuentas) console.log(`  ${cta.plataforma} ${cta.label}: ${cta.estado}, hoy ${(cta.dias[HOY]?.spend || 0).toFixed(2)} ${cta.moneda}, ayer ${(cta.dias[AYER]?.spend || 0).toFixed(2)} / ${cta.dias[AYER]?.leads || 0} leads`);
+    for (const cta of cuentas) console.log(LOG_PUBLICO ? `  ${cta.plataforma} ${cta.label}: leída` : `  ${cta.plataforma} ${cta.label}: ${cta.estado}, hoy ${(cta.dias[HOY]?.spend || 0).toFixed(2)} ${cta.moneda}, ayer ${(cta.dias[AYER]?.spend || 0).toFixed(2)} / ${cta.dias[AYER]?.leads || 0} leads`);
     errores.forEach((e) => console.log(`  ⚠ ${e}`));
 
     // Si una API falla 3 corridas seguidas avisamos (si no, una cuenta caída para la API pasa desapercibida).
