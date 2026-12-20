@@ -332,7 +332,7 @@ function enObjetivo(c){const M=c.mes,o=M?.objetivo?.ok?M.objetivo:{}; if(!M||!(o
   const proy=(x)=>M.dias>0?x/M.dias*M.diasMes:0; const fact=M.t>0?M.t:M.v;
   return o.facturacion?proy(fact)>=o.facturacion*.95:proy(M.r)>=o.resultados*.95;}
 const serieTotal=(c)=>c.diario;
-const abiertasDe=(c)=>(c.propuestas||[]).filter((_,i)=>!DEC[`${DATA.dia}|${c.slug}|${i}`]).length;
+const abiertasDe=(c)=>(c.propuestas||[]).filter((_,i)=>!DEC[`${c.analisisDia||DATA.dia}|${c.slug}|${i}`]).length;
 
 
 
@@ -381,7 +381,7 @@ function tarjeta(c){
 
 // ── Página de un cliente ──────────────────────────────────────────────────
 function propuestas(c){
-  return (c.propuestas||[]).map((p,i)=>{const id=`${DATA.dia}|${c.slug}|${i}`, x=DEC[id]||{}, st=x.v||"";
+  return (c.propuestas||[]).map((p,i)=>{const id=`${c.analisisDia||DATA.dia}|${c.slug}|${i}`, x=DEC[id]||{}, st=x.v||"";
     const cuando=x.at?new Date(x.at).toLocaleString("es-AR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false}):"";
     return `<div class="prop ${st}">
       <div class="acc"><span>${esc(p.accion)}</span>${p.impacto?`<span class="imp ${esc(p.impacto)}">${esc(p.impacto)}</span>`:""}</div>

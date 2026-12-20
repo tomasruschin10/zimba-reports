@@ -18,6 +18,11 @@
 //   5. Manda un resumen corto al Slack de alertas (SLACK_WEBHOOK_URL) con el
 //      link al panel.
 //
+// Gasto: el build corre varias veces por día, pero la IA analiza a cada cliente UNA
+// vez por día, de lunes a viernes, en la primera corrida desde las 6 (hora ARG). El
+// resto de las corridas actualiza los números y reusa ese análisis (ia.json, en el
+// servidor). El resumen de Slack también sale una sola vez, en esa corrida.
+//
 // Uso:  node src/agente.js            → corrida normal
 //       node src/agente.js --dry      → no manda Slack (sí genera el panel)
 //       node src/agente.js --sin-ia   → solo reglas fijas, sin llamar a Claude
@@ -36,6 +41,10 @@ const DRY = ARGS.has("--dry");
 const SIN_IA = ARGS.has("--sin-ia");
 const DIR = process.env.AGENTE_DIR || join(homedir(), ".zimba-agente", "reportes");
 const HIST = join(dirname(DIR), "historial");
+const IA_FILE = join(dirname(DIR), "ia.json");  // último análisis de cada cliente + control de gasto
+const HORA_IA = 6;         // desde qué hora ARG puede correr la IA
+const MAX_LLAMADAS = 2;    // tope de llamadas a Claude por cliente y por día (la segunda es el reintento)
+const MAX_DIAS_IA = 4;     // un análisis más viejo que esto no se reusa (cubre fin de semana y un feriado)
 const MODEL = process.env.AGENTE_MODEL || "claude-sonnet-5-5";
 const PANEL_URL = "https://reportes.zimba.com.ar/panel.html";
 const REPORT_BASE = "https://reportes.zimba.com.ar";
@@ -258,6 +267,30 @@ async function analizarConClaude(resumen) {
   return { ...out, uso: body.usage };
 }
 
+// ── Una vez por día ─────────────────────────────────────────────────────────
+// ¿Esta corrida puede usar la IA y avisar en Slack? Lunes a viernes desde HORA_IA.
+function enVentana(ahora = new Date()) {
+  const hora = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(ahora)) % 24;
+  const dow = new Date(ymdTZ(ahora) + "T12:00:00Z").getUTCDay();
+  return dow >= 1 && dow <= 5 && hora >= HORA_IA;
+}
+async function leerEstadoIA() {
+  const guardado = await readFile(IA_FILE, "utf8").then(JSON.parse).catch(() => null);
+  if (guardado?.clientes) return guardado;
+  // Primera vez: arranca con los análisis del último historial, para no dejar el panel sin ellos.
+  const est = { slackDia: null, clientes: {} };
+  const ultimo = (await readdir(HIST).catch(() => [])).filter((f) => f.endsWith(".json")).sort().pop();
+  const h = ultimo && await readFile(join(HIST, ultimo), "utf8").then(JSON.parse).catch(() => null);
+  for (const c of h?.clientes || []) if (c.fuente === "ia") {
+    const { estado, titular, hallazgos, propuestas } = c;
+    const dia = c.analisisDia || h.dia;
+    est.clientes[c.slug] = { dia, analisis: { estado, titular, hallazgos, propuestas }, intentos: { dia, n: 1 } };
+  }
+  await guardarEstadoIA(est);
+  return est;
+}
+const guardarEstadoIA = (est) => writeFile(IA_FILE, JSON.stringify(est), "utf8");
+
 // Sin IA (o si Claude falla): estado y hallazgos salen de las reglas fijas.
 function soloReglas(resumen) {
   const f = resumen.flags;
@@ -307,6 +340,8 @@ async function main() {
   const usarIA = !SIN_IA && !!process.env.ANTHROPIC_API_KEY;
   console.log(`Agente Zimba · ${HOY} · ${archivos.length} clientes · ${usarIA ? `con IA (${MODEL})` : "solo reglas fijas"}`);
 
+  const ventana = enVentana();
+  const ia = await leerEstadoIA();
   const clientes = [];
   let tokens = { input: 0, output: 0 };
   for (const cfg of clientsCfg) {
@@ -318,20 +353,30 @@ async function main() {
     VISTA = rep.monedaUnica || rep.defaultCurrency || "ARS"; RATE = Number(rep.usdRate) || 1;
     const resumen = resumir(rep);
     const graf = serieYMes(rep, cfg);
-    let analisis, fuente = "reglas";
-    if (usarIA) {
-      try { analisis = await analizarConClaude(resumen).catch(() => analizarConClaude(resumen)); fuente = "ia";
-        tokens.input += analisis.uso?.input_tokens || 0; tokens.output += analisis.uso?.output_tokens || 0; }
-      catch (e) { console.error(`  ⚠ ${cfg.slug}: Claude falló (${e.message}), quedan las reglas fijas`); }
+    let analisis, fuente = "reglas", analisisDia = HOY;
+    const mem = (ia.clientes[cfg.slug] ||= {});
+    if (usarIA && ventana && mem.dia !== HOY) {
+      if (mem.intentos?.dia !== HOY) mem.intentos = { dia: HOY, n: 0 };
+      while (mem.dia !== HOY && mem.intentos.n < MAX_LLAMADAS) {
+        mem.intentos.n++;
+        await guardarEstadoIA(ia); // se anota antes de llamar: aunque la corrida se corte, no se pasa del tope
+        try {
+          const { uso, ...a } = await analizarConClaude(resumen);
+          tokens.input += uso?.input_tokens || 0; tokens.output += uso?.output_tokens || 0;
+          mem.analisis = a; mem.dia = HOY;
+        } catch (e) { console.error(`  ⚠ ${cfg.slug}: Claude falló (${e.message})`); }
+      }
+      await guardarEstadoIA(ia);
     }
+    if (!SIN_IA && mem.analisis && mem.dia >= addDays(HOY, -MAX_DIAS_IA)) { analisis = mem.analisis; fuente = "ia"; analisisDia = mem.dia; }
     analisis ||= soloReglas(resumen);
     clientes.push({
       slug: cfg.slug, nombre: cfg.name, reporte: `${REPORT_BASE}/${cfg.slug}.html`, responsable: cfg.responsable || null,
       estado: ["ok", "atencion", "urgente"].includes(analisis.estado) ? analisis.estado : "atencion",
       titular: analisis.titular || "", hallazgos: analisis.hallazgos || [], propuestas: analisis.propuestas || [],
-      reglas: resumen.flags, cuentas: resumen.cuentas, tienda: resumen.tienda, fuente, moneda: resumen.moneda, ...graf,
+      reglas: resumen.flags, cuentas: resumen.cuentas, tienda: resumen.tienda, fuente, analisisDia, moneda: resumen.moneda, ...graf,
     });
-    console.log(`  ✓ ${cfg.slug}: ${analisis.estado} — ${analisis.titular}`);
+    console.log(`  ✓ ${cfg.slug}: ${analisis.estado} — ${analisis.titular} (${fuente}, ${analisisDia})`);
   }
 
   // Servidor de decisiones compartidas (lo instala setup-agente-server.yml).
@@ -351,7 +396,9 @@ async function main() {
   await copyFile(join(ROOT, "src", "panel.html"), join(OUT, "panel.html"));
   console.log(`  ✓ panel generado (${clientes.length} clientes)`);
 
+  if (!ventana || ia.slackDia === HOY) { console.log("  · Slack: hoy no corresponde o ya se mandó"); return; }
   await avisarSlack(clientes);
+  if (!DRY) { ia.slackDia = HOY; await guardarEstadoIA(ia); }
 }
 
 main().catch((e) => { console.error("Agente falló:", e.message); process.exit(1); });
