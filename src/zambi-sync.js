@@ -4,6 +4,8 @@
 // Necesita ZAMBI_SYNC_TOKEN (mismo valor en GitHub y en Cloudflare → filtro).
 // ─────────────────────────────────────────────
 import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { consulta } from "./fetchers/bigquery.js";
 
@@ -69,8 +71,36 @@ async function sincronizar(cliente) {
   console.log(`  ✓ ${cliente.slug} → Zambi: ${tot.creados} nuevos, ${tot.actualizados} actualizados`);
 }
 
+// Gasto de Google y TikTok (Zambi lee Meta por su cuenta): sale del reporte del día que arma build.js.
+// Zambi guarda el gasto por anuncio; Google viene por campaña, así que cada campaña va como un "anuncio".
+async function gasto(cliente) {
+  const dir = process.env.AGENTE_DIR || join(homedir(), ".zimba-agente", "reportes");
+  let rep; try { rep = JSON.parse(await readFile(join(dir, `${cliente.slug}.json`), "utf8")); } catch { console.log("  (sin reporte local para el gasto)"); return; }
+  const src = cliente.sources || {};
+  const plat = {};
+  for (const g of [].concat(src.google || [])) if (g.enabled !== false) plat[g.label || "Google"] = "google";
+  if (src.tiktok?.enabled) plat[src.tiktok.label || "TikTok"] = "tiktok";
+  const rate = Number(cliente.usdRate) || 1;
+  const filas = (rep.campaignRows || []).filter((r) => plat[r.account] && (r.spend || 0) > 0);
+  const id = (r) => `zr:${plat[r.account]}:${r.campaign_name}`.slice(0, 200);
+  const ads = [...new Map(filas.map((r) => [id(r), { id: id(r), client_id: cliente.zambi.clientId, platform: plat[r.account],
+    campaign_name: r.campaign_name, ad_name: r.campaign_name, format: "Campaña" }])).values()];
+  const spend = filas.map((r) => ({ client_id: cliente.zambi.clientId, ad_id: id(r), date: r.date,
+    spend: Math.round(((r.cur && r.cur !== "USD") ? r.spend / rate : r.spend) * 100) / 100,
+    impressions: r.impressions || 0, clicks: r.clicks || 0 }));
+  const post = async (path, body) => {
+    const res = await fetch(`${ZAMBI}${path}`, { method: "POST", headers: { authorization: `Bearer ${process.env.ZAMBI_SYNC_TOKEN}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`Zambi ${path} respondió ${res.status}`);
+  };
+  for (let i = 0; i < ads.length; i += 90) await post("/api/ads", { ads: ads.slice(i, i + 90) });
+  for (let i = 0; i < spend.length; i += 90) await post("/api/spend", { spend: spend.slice(i, i + 90) });
+  const tot = spend.reduce((a, s) => a + s.spend, 0);
+  console.log(`  ✓ ${cliente.slug} → Zambi gasto Google/TikTok: ${ads.length} campañas, ${spend.length} días, USD ${Math.round(tot)}`);
+}
+
 const clientes = JSON.parse(await readFile(new URL("../clients.json", import.meta.url), "utf8"));
 if (!process.env.ZAMBI_SYNC_TOKEN) { console.log("Sin ZAMBI_SYNC_TOKEN: no se sincroniza Zambi"); process.exit(0); }
 for (const c of clientes.filter((x) => x.zambi?.clientId && x.alerts?.leadsBigQuery)) {
   try { await sincronizar(c); } catch (e) { console.error(`  ✗ ${c.slug}: ${e.message}`); }
+  try { await gasto(c); } catch (e) { console.error(`  ✗ ${c.slug} gasto: ${e.message}`); }
 }
