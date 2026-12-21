@@ -42,6 +42,8 @@ async function sincronizar(cliente) {
   const { cols, rows } = await consulta(cfg, `SELECT * FROM \`${cfg.table}\`
     WHERE DATE(TIMESTAMP(${f})) >= DATE_SUB(CURRENT_DATE(), INTERVAL ${DIAS} DAY)`);
   console.log(`  ${cliente.slug}: ${rows.length} leads en BigQuery · columnas: ${cols.join(", ")}`);
+  const cnt = {}; for (const r of rows) { const k = `${txt(r.deal_status) || "-"} | ${txt(r.deal_etapa) || "-"}`; cnt[k] = (cnt[k] || 0) + 1; }
+  console.log("  etapas (estado | etapa: cantidad): " + Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}: ${n}`).join(" ; "));
   const idCol = ["lead_id", "id", "response_id", "form_response_id", "token", "submission_id"].find((c) => cols.includes(c));
   const contactos = rows.map((r) => {
     const key = idCol ? txt(r[idCol]) : createHash("sha1").update(cols.map((c) => txt(r[c])).filter((_, i) => !/deal|tiene_/.test(cols[i])).join("|")).digest("hex").slice(0, 24);
