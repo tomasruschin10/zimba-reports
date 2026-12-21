@@ -14,6 +14,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 function refreshToken() {
+  // Token propio de BigQuery (info@zimba.com.ar), si existe: ~/.bq_refresh_info
+  try { const t = readFileSync(join(homedir(), ".bq_refresh_info"), "utf8").trim(); if (t) return t; } catch {}
   if (process.env.GA4_REFRESH_TOKEN) return process.env.GA4_REFRESH_TOKEN;
   try { return readFileSync(join(homedir(), ".ga4_refresh_token"), "utf8").trim(); } catch { return ""; }
 }
