@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { consulta } from "./fetchers/bigquery.js";
+import { consulta, accessToken } from "./fetchers/bigquery.js";
 
 const ZAMBI = process.env.ZAMBI_URL || "https://panel.zimba.com.ar";
 const DIAS = Number(process.env.ZAMBI_DIAS || 120);
@@ -39,6 +39,13 @@ function canal(r, cfg) {
 
 async function sincronizar(cliente) {
   const cfg = cliente.alerts.leadsBigQuery, f = cfg.dateField || "created_time";
+  // Qué otras tablas compartió el cliente en el mismo dataset (para saber qué más se puede leer).
+  try {
+    const [proj, ds] = cfg.table.split(".");
+    const at = await accessToken();
+    const t = await (await fetch(`https://bigquery.googleapis.com/bigquery/v2/projects/${proj}/datasets/${ds}/tables?maxResults=100`, { headers: { Authorization: `Bearer ${at}` } })).json();
+    console.log(`  tablas en ${proj}.${ds}: ${(t.tables || []).map((x) => x.tableReference.tableId).join(", ") || JSON.stringify(t.error?.message || "ninguna")}`);
+  } catch (e) { console.log("  no pude listar tablas: " + e.message); }
   const { cols, rows } = await consulta(cfg, `SELECT * FROM \`${cfg.table}\`
     WHERE DATE(TIMESTAMP(${f})) >= DATE_SUB(CURRENT_DATE(), INTERVAL ${DIAS} DAY)`);
   console.log(`  ${cliente.slug}: ${rows.length} leads en BigQuery · columnas: ${cols.join(", ")}`);
