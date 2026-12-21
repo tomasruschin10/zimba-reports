@@ -49,10 +49,14 @@ async function sincronizar(cliente) {
     const extra = [primero(r, "barrio") && `Barrio: ${r.barrio}`, primero(r, "tipo_lead", "lead_type", "tipo") && `Tipo: ${primero(r, "tipo_lead", "lead_type", "tipo")}`,
       primero(r, "form_name", "formulario", "form") && `Form: ${primero(r, "form_name", "formulario", "form")}`, primero(r, "relacion_con_la_propiedad") && `Relación: ${r.relacion_con_la_propiedad}`, primero(r, "deal_etapa") && `Etapa CRM: ${r.deal_etapa}`].filter(Boolean).join(" · ");
     const ts = primero(r, f);
+    const ch = canal(r, cfg), pago = ["meta", "google", "tiktok", "bing", "chatgpt"].includes(ch);
+    const camp = primero(r, "campaign_name", "utm_campaign");
     return {
-      key, status: st, source: canal(r, cfg),
+      key, status: st, source: ch,
       created_at: ts ? new Date(isNaN(ts) ? ts : Number(ts) * 1000).toISOString().replace("T", " ").slice(0, 19) : null,
-      ad_id: primero(r, "ad_id"), utm_source: primero(r, "utm_source"), utm_campaign: primero(r, "utm_campaign", "campaign_name"),
+      // Google y TikTok: el "anuncio" en Zambi es la campaña (ver gasto()); Meta: el anuncio real.
+      ad_id: (ch === "google" || ch === "tiktok") && camp ? `zr:${ch}:${camp}`.slice(0, 200) : primero(r, "ad_id"),
+      utm_source: pago ? ch : primero(r, "utm_source"), utm_campaign: primero(r, "utm_campaign", "campaign_name"),
       utm_content: primero(r, "ad_name", "utm_content"), interest: extra || null,
       qualified: st === "nuevo" ? undefined : st !== "perdido",
       lost_reason: st === "perdido" ? "Perdido en el CRM" : undefined,
