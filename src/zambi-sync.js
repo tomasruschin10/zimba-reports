@@ -19,12 +19,12 @@ const primero = (r, ...ks) => { for (const k of ks) if (r[k] != null && r[k] !==
 function etapa(r) {
   const st = txt(primero(r, "deal_status")).toLowerCase();
   const et = txt(primero(r, "deal_etapa", "deal_stage")).toLowerCase();
-  if (/won|ganad/.test(st) || /autoriz/.test(et)) return "vendido";
+  if (/won|ganad/.test(st) || /pre-closing|autoriz/.test(et)) return "vendido";       // Autorización
   if (/lost|perdid/.test(st)) return "perdido";
-  if (/tasaci/.test(et)) return "visito";
-  if (/reuni|agend/.test(et)) return "agendado";
-  if (txt(r.tiene_deal) === "true" || et) return "calificado";
-  return "nuevo";
+  if (/valor validado|ofrecimiento|tasaci/.test(et)) return "visito";                 // Tasación
+  if (/reuni/.test(et)) return "agendado";                                             // Reunión
+  if (/calificado|inter[eé]s confirmado|en gesti/.test(et)) return "calificado";      // Interés verdadero
+  return "nuevo";                                                                      // Nuevos, Contactado, Lote recibido, En conversación…
 }
 
 function canal(r, cfg) {
@@ -67,7 +67,7 @@ async function sincronizar(cliente) {
       ad_id: (ch === "google" || ch === "tiktok") && camp ? `zr:${ch}:${camp}`.slice(0, 200) : primero(r, "ad_id"),
       utm_source: pago ? ch : primero(r, "utm_source"), utm_campaign: primero(r, "utm_campaign", "campaign_name"),
       utm_content: primero(r, "ad_name", "utm_content"), interest: extra || null,
-      qualified: st === "nuevo" ? undefined : st !== "perdido",
+      qualified: ["calificado", "agendado", "visito", "vendido"].includes(st) ? true : null,
       lost_reason: st === "perdido" ? "Perdido en el CRM" : undefined,
     };
   });
