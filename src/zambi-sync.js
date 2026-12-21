@@ -45,7 +45,7 @@ async function sincronizar(cliente) {
     const key = idCol ? txt(r[idCol]) : createHash("sha1").update(cols.map((c) => txt(r[c])).filter((_, i) => !/deal|tiene_/.test(cols[i])).join("|")).digest("hex").slice(0, 24);
     const st = etapa(r);
     const extra = [primero(r, "barrio") && `Barrio: ${r.barrio}`, primero(r, "tipo_lead", "lead_type", "tipo") && `Tipo: ${primero(r, "tipo_lead", "lead_type", "tipo")}`,
-      primero(r, "form_name", "formulario", "form") && `Form: ${primero(r, "form_name", "formulario", "form")}`, primero(r, "deal_etapa") && `Etapa CRM: ${r.deal_etapa}`].filter(Boolean).join(" · ");
+      primero(r, "form_name", "formulario", "form") && `Form: ${primero(r, "form_name", "formulario", "form")}`, primero(r, "relacion_con_la_propiedad") && `Relación: ${r.relacion_con_la_propiedad}`, primero(r, "deal_etapa") && `Etapa CRM: ${r.deal_etapa}`].filter(Boolean).join(" · ");
     const ts = primero(r, f);
     return {
       key, status: st, source: canal(r, cfg),
@@ -57,10 +57,10 @@ async function sincronizar(cliente) {
     };
   });
   let tot = { creados: 0, actualizados: 0 };
-  for (let i = 0; i < contactos.length; i += 500) {
+  for (let i = 0; i < contactos.length; i += 400) {
     const res = await fetch(`${ZAMBI}/api/contacts/bulk`, {
       method: "POST", headers: { authorization: `Bearer ${process.env.ZAMBI_SYNC_TOKEN}`, "content-type": "application/json" },
-      body: JSON.stringify({ client_id: cliente.zambi.clientId, contacts: contactos.slice(i, i + 500) }),
+      body: JSON.stringify({ client_id: cliente.zambi.clientId, contacts: contactos.slice(i, i + 400) }),
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(`Zambi respondió ${res.status}: ${d.error || ""}`);
