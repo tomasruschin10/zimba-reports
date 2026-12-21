@@ -18,7 +18,7 @@ function refreshToken() {
   try { return readFileSync(join(homedir(), ".ga4_refresh_token"), "utf8").trim(); } catch { return ""; }
 }
 
-async function accessToken() {
+export async function accessToken() {
   const c = { client_id: process.env.GOOGLE_ADS_CLIENT_ID, client_secret: process.env.GOOGLE_ADS_CLIENT_SECRET, refresh_token: refreshToken() };
   const falta = Object.entries(c).filter(([, v]) => !v).map(([k]) => k);
   if (falta.length) throw new Error(`Faltan credenciales de BigQuery: ${falta.join(", ")}`);
@@ -56,4 +56,18 @@ export async function leadsPorDia(cfg, desde, tz = "America/Argentina/Buenos_Air
     out[dia].total += Number(n); out[dia].porFuente[fuente] = Number(n);
   }
   return out;
+}
+
+// Corre una consulta y devuelve filas como objetos { columna: valor }.
+export async function consulta(cfg, query) {
+  const at = await accessToken();
+  const res = await fetch(`https://bigquery.googleapis.com/bigquery/v2/projects/${cfg.project}/queries`, {
+    method: "POST", headers: { Authorization: `Bearer ${at}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ query, useLegacySql: false, location: cfg.location || "US", timeoutMs: 60000, maxResults: 20000 }),
+  });
+  const d = await res.json();
+  if (d.error) throw new Error(`BigQuery: ${d.error.message}`);
+  if (!d.jobComplete) throw new Error("BigQuery: la consulta no terminó a tiempo");
+  const cols = (d.schema?.fields || []).map((f) => f.name);
+  return { cols, rows: (d.rows || []).map((r) => Object.fromEntries(r.f.map((x, i) => [cols[i], x.v]))) };
 }

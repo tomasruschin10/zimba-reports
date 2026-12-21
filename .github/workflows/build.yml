@@ -60,6 +60,14 @@ jobs:
           AGENCIA_PASSWORD: ${{ secrets.AGENCIA_PASSWORD }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: AGENTE_DIR="$HOME/.zimba-agente/reportes" node src/agente.js
+      - name: Leads de Terres a Zambi (BigQuery → panel.zimba.com.ar)
+        continue-on-error: true
+        env:
+          GOOGLE_ADS_CLIENT_ID: ${{ secrets.GOOGLE_ADS_CLIENT_ID }}
+          GOOGLE_ADS_CLIENT_SECRET: ${{ secrets.GOOGLE_ADS_CLIENT_SECRET }}
+          GA4_REFRESH_TOKEN: ${{ secrets.GA4_REFRESH_TOKEN }}
+          ZAMBI_SYNC_TOKEN: ${{ secrets.ZAMBI_SYNC_TOKEN }}
+        run: node src/zambi-sync.js
       - name: Sumar lo ya publicado (landings, alertas) y sacar datos sin cifrar
         run: |
           # Se publica sin historial (force_orphan), así no quedan versiones viejas
