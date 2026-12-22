@@ -163,7 +163,9 @@
   },
   {
     "slug": "terres",
-    "zambi": { "clientId": "terres" },
+    "zambi": {
+      "clientId": "terres"
+    },
     "passwordEnv": "REPORTE_PASS_TERRES",
     "name": "Terres",
     "usdRate": 1500,
@@ -637,7 +639,8 @@
             "quotes": [
               "quote"
             ]
-          }
+          },
+          "searchTerms": true
         }
       ],
       "meta": {

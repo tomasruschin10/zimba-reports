@@ -812,6 +812,17 @@ function render(){
   const gFilt=(rows)=>(rows||[]).filter(r=>r.account===account&&brandOk(r)&&(campaign==="Todas"||r.campaign_name===campaign)&&inRange(r.date,R.from,R.to));
   const gTypeRows=isGoogle?[...groupBy(cRows,"channel_type").entries()].map(([name,rows])=>({name,...sumRows(rows)})).sort((a,b)=>b.spend-a.spend):[];
   const gAdGroups=isGoogle?[...groupBy(gFilt(DATA.googleAdGroups),"ad_group_name").entries()].map(([name,rows])=>({name,campaign:rows[0].campaign_name,...sumRows(rows)})).filter(x=>x.spend>0).sort((a,b)=>b.spend-a.spend).slice(0,20):[];
+  // Vista por campaña (clients.json → google[].searchTerms): keywords y términos de búsqueda de cada campaña.
+  const porCamp=isGoogle&&!!(DATA.googlePorCampana||{})[account];
+  const gAgrupa=(rows,key)=>[...groupBy(rows,key).entries()].map(([name,rr])=>({name,...sumRows(rr)})).filter(x=>x.impressions>0).sort((a,b)=>b.spend-a.spend||b.impressions-a.impressions);
+  const gTerms=porCamp?gAgrupa(gFilt(DATA.googleSearchTerms),"term").slice(0,25):[];
+  const gCamps=porCamp?[...new Set([...gFilt(DATA.googleKeywords),...gFilt(DATA.googleSearchTerms)].map(r=>r.campaign_name))]
+    .map(c=>({c,kw:gAgrupa(gFilt(DATA.googleKeywords).filter(r=>r.campaign_name===c),"keyword"),st:gAgrupa(gFilt(DATA.googleSearchTerms).filter(r=>r.campaign_name===c),"term")}))
+    .map(x=>({...x,spend:x.kw.reduce((a,b)=>a+b.spend,0)+x.st.reduce((a,b)=>a+b.spend,0)})).sort((a,b)=>b.spend-a.spend):[];
+  const gMiniTabla=(titulo,col,filas,color)=>`<div class="card" style="padding:0;overflow:hidden"><div style="padding:10px 14px;font-size:13px;font-weight:600;background:${color}">${titulo}</div>
+    <div class="scroll"><table><thead><tr><th style="text-align:left">${col}</th><th>Clicks</th><th>Impr.</th><th>CTR</th><th>CPC</th><th>Gasto</th><th>${gL?"Leads":"Compras"}</th></tr></thead>
+    <tbody>${filas.length?filas.slice(0,15).map(k=>`<tr><td>${k.name}</td><td>${num(k.clicks)}</td><td>${num(k.impressions)}</td><td>${dec(k.ctr,1)}%</td><td>${money2(k.cpc)}</td><td>${money(k.spend)}</td><td>${num(gL?k.leads:k.purchases)}</td></tr>`).join(""):'<tr><td colspan="7" style="color:var(--muted)">Sin datos en el período.</td></tr>'}</tbody></table></div>
+    ${filas.length>15?`<div style="padding:6px 14px;font-size:12px;color:var(--faint)">Top 15 de ${filas.length} por gasto</div>`:""}</div>`;
   const gKeywords=isGoogle?[...groupBy(gFilt(DATA.googleKeywords),"keyword").entries()].map(([name,rows])=>({name,adgroup:rows[0].ad_group_name,...sumRows(rows)})).filter(x=>x.spend>0).sort((a,b)=>b.spend-a.spend).slice(0,25):[];
 
   // Título: con logo si la marca tiene tema, si no el nombre en texto.
@@ -897,7 +908,11 @@ function render(){
       <tbody>${gTypeRows.map(t=>`<tr><td>${t.name}</td><td>${money(t.spend)}</td>${gCells(t)}<td>${dec(t.ctr,1)}%</td></tr>`).join("")}</tbody>
     </table></div>`:""}
 
-    ${isGoogle?`<p class="eyebrow">Grupos de anuncios <span style="font-weight:400;color:var(--faint);font-size:12px">· top 20 por inversión</span></p>
+    ${porCamp&&gCamps.length?`<p class="eyebrow">Por campaña <span style="font-weight:400;color:var(--faint);font-size:12px">· keywords y términos de búsqueda de cada campaña</span></p>
+    ${gCamps.map(x=>`<p style="margin:18px 0 8px;font-weight:600">${x.c}</p>
+    <div class="two">${gMiniTabla("Palabras clave","Keyword",x.kw,"#f7d66b55")}${gMiniTabla("Términos de búsqueda","Término",x.st,"#f0ad9455")}</div>`).join("")}`:""}
+
+    ${isGoogle&&!porCamp?`<p class="eyebrow">Grupos de anuncios <span style="font-weight:400;color:var(--faint);font-size:12px">· top 20 por inversión</span></p>
     <div class="tblcard scroll"><table>
       <thead><tr><th style="text-align:left">Grupo</th><th style="text-align:left">Campaña</th><th>Inversión</th>${gHead}<th>CTR</th><th>CPC</th></tr></thead>
       <tbody>${gAdGroups.length?gAdGroups.map(a=>`<tr><td>${a.name}</td><td style="text-align:left;color:var(--muted);font-size:13px">${a.campaign}</td><td>${money(a.spend)}</td>${gCells(a)}<td>${dec(a.ctr,1)}%</td><td>${money2(a.cpc)}</td></tr>`).join(""):'<tr><td colspan="8" style="color:var(--muted)">Sin datos.</td></tr>'}</tbody>
@@ -907,6 +922,12 @@ function render(){
     <div class="tblcard scroll"><table>
       <thead><tr><th style="text-align:left">Keyword</th><th style="text-align:left">Grupo</th><th>Inversión</th><th>Clicks</th><th>Impr.</th><th>CTR</th><th>CPC</th><th>${gL?"Leads":"Compras"}</th></tr></thead>
       <tbody>${gKeywords.length?gKeywords.map(k=>`<tr><td>${k.name}</td><td style="text-align:left;color:var(--muted);font-size:13px">${k.adgroup}</td><td>${money(k.spend)}</td><td>${num(k.clicks)}</td><td>${num(k.impressions)}</td><td>${dec(k.ctr,1)}%</td><td>${money2(k.cpc)}</td><td>${num(gL?k.leads:k.purchases)}</td></tr>`).join(""):'<tr><td colspan="8" style="color:var(--muted)">Sin datos.</td></tr>'}</tbody>
+    </table></div>`:""}
+
+    ${porCamp?`<p class="eyebrow">Términos de búsqueda <span style="font-weight:400;color:var(--faint);font-size:12px">· total, top 25 por inversión</span></p>
+    <div class="tblcard scroll"><table>
+      <thead><tr><th style="text-align:left">Término</th><th>Inversión</th><th>Clicks</th><th>Impr.</th><th>CTR</th><th>CPC</th><th>${gL?"Leads":"Compras"}</th></tr></thead>
+      <tbody>${gTerms.length?gTerms.map(k=>`<tr><td>${k.name}</td><td>${money(k.spend)}</td><td>${num(k.clicks)}</td><td>${num(k.impressions)}</td><td>${dec(k.ctr,1)}%</td><td>${money2(k.cpc)}</td><td>${num(gL?k.leads:k.purchases)}</td></tr>`).join(""):'<tr><td colspan="7" style="color:var(--muted)">Sin datos.</td></tr>'}</tbody>
     </table></div>`:""}
 
     ${(hasDemo||hasDevice)&&!isGoogle?`<p class="eyebrow">${demoTitle} <span style="font-weight:400;color:var(--faint);font-size:12px">· a nivel cuenta</span></p>

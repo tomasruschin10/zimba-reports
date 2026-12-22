@@ -190,18 +190,22 @@ async function buildClient(client) {
   // lista de cuentas. ──
   let googleAdGroups = [];
   let googleKeywords = [];
+  let googleSearchTerms = [];
+  const googlePorCampana = {};
   const gSrc = client.sources.google;
   const gList = Array.isArray(gSrc) ? gSrc : gSrc ? [gSrc] : [];
   for (const g of gList) {
     if (!g?.enabled || !g.customerId) continue;
     const label = g.label || "Google";
     try {
-      const { campaigns, adGroups, keywords, convActions } = await fetchGoogleAll({ customerId: g.customerId, authProfile: g.authProfile, loginCustomerId: g.loginCustomerId, convNames: g.convNames }, since, until);
+      const { campaigns, adGroups, keywords, searchTerms, convActions } = await fetchGoogleAll({ customerId: g.customerId, authProfile: g.authProfile, loginCustomerId: g.loginCustomerId, convNames: g.convNames, searchTerms: g.searchTerms }, since, until);
       // Cuenta de Google en modo leads (ej. Terres): sus conversiones son leads, no compras.
       const asLeads = (r) => (g.mode === "leads" ? { ...r, leads: r.convSplit ? r.leads : r.purchases, purchases: 0, revenue: 0 } : r);
       for (const r of campaigns) campaignRows.push({ account: label, ...asLeads(r) });
       for (const r of adGroups) googleAdGroups.push({ account: label, ...asLeads(r) });
       for (const r of keywords) googleKeywords.push({ account: label, ...asLeads(r) });
+      for (const r of searchTerms || []) googleSearchTerms.push({ account: label, ...asLeads(r) });
+      if (g.searchTerms) googlePorCampana[label] = true;
       accounts.push(label);
       accountModes[label] = g.mode || "sales";
       accountPlatforms[label] = "google";
@@ -315,6 +319,8 @@ async function buildClient(client) {
     thumbnails,
     googleAdGroups,
     googleKeywords,
+    googleSearchTerms,
+    googlePorCampana,
     brandMatch: (Array.isArray(gSrc) ? gSrc.find((x) => x.brandMatch)?.brandMatch : gSrc?.brandMatch) || "",
     tienda,
     ga4Channels,

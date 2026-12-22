@@ -93,7 +93,7 @@ const CHANNEL_LABELS = {
 };
 
 // Trae los 3 niveles de una sola pasada (una sesión de token).
-// Devuelve { campaigns, adGroups, keywords }.
+// Devuelve { campaigns, adGroups, keywords, searchTerms }.
 export async function fetchGoogleAll(config, since, until) {
   const customerId = (config.customerId || "").replace(/-/g, "");
   if (!customerId) throw new Error("Falta sources.google.customerId en clients.json");
@@ -141,6 +141,25 @@ export async function fetchGoogleAll(config, since, until) {
     ...met(r.metrics),
   }));
 
+  // 3b) Opcional (clients.json → google[].searchTerms: true, ej. Anakata): términos de búsqueda reales.
+  let searchTerms = [];
+  if (config.searchTerms) {
+    try {
+      const stRows = await runQuery(c, accessToken, customerId, `
+        SELECT campaign.name, ad_group.name, search_term_view.search_term, segments.date,
+               metrics.cost_micros, metrics.impressions, metrics.clicks,
+               metrics.conversions, metrics.conversions_value
+        FROM search_term_view ${range} AND metrics.impressions > 0`);
+      searchTerms = stRows.map((r) => ({
+        date: r.segments?.date,
+        campaign_name: r.campaign?.name || "(sin nombre)",
+        ad_group_name: r.adGroup?.name || "(sin nombre)",
+        term: r.searchTermView?.searchTerm || "(sin término)",
+        ...met(r.metrics),
+      }));
+    } catch (e) { console.warn(`  google términos de búsqueda: ${e.message}`); }
+  }
+
   // 4) Opcional (clients.json → google[].convNames, ej. Anakata): separa las conversiones por
   //    acción (booking / checkout / quote) en vez de usar el total de "Conversiones".
   //    convNames = { leads: ["booking"], messages: ["checkout"], quotes: ["quote"] } (texto contenido en el nombre).
@@ -175,7 +194,7 @@ export async function fetchGoogleAll(config, since, until) {
     console.log(`  google conversiones: ${convActions.join(" · ")}`);
   }
 
-  return { campaigns, adGroups, keywords, convActions };
+  return { campaigns, adGroups, keywords, searchTerms, convActions };
 }
 
 // Compat: la función vieja sigue existiendo por si algo la usa.
