@@ -225,6 +225,27 @@ function sumRows(rows){
   o.cpcLink=a.linkClicks>0?a.spend/a.linkClicks:0;return o;
 }
 const inRange=(d,f,t)=>d>=f&&d<=t;
+// Cuentas con objetivos (ej. Somos Feed): cada costo se calcula solo con las campañas que lo generan.
+// Conversaciones/leads → campañas de conversión (no awareness); seguidores e interacciones → campañas
+// de awareness/seguidores que los trajeron. Sin objetivos en los datos, devuelve t tal cual.
+let _resC=null;
+function esAwG(r){
+  if(!r.objective||!/AWARENESS|ENGAGEMENT|REACH|VIDEO_VIEWS/.test(r.objective))return false;
+  if(!_resC){_resC=new Map();DATA.campaignRows.forEach(x=>_resC.set(x.campaign_name,(_resC.get(x.campaign_name)||0)+(x.leads||0)+(x.messages||0)+(x.quotes||0)+(x.purchases||0)));}
+  return !(/ENGAGEMENT/.test(r.objective)&&(_resC.get(r.campaign_name)||0)>=3);
+}
+function objAjuste(rows,t){
+  if(!rows.some(r=>r.objective))return t;
+  const conv=sumRows(rows.filter(r=>!esAwG(r)));
+  t.leads=conv.leads;t.messages=conv.messages;t.costPerLead=conv.costPerLead;t.costPerMsg=conv.costPerMsg;t.spendConv=conv.spend;
+  const aw=rows.filter(r=>esAwG(r));
+  const conF=new Set(aw.filter(r=>(r.followers||0)>0).map(r=>r.campaign_name));
+  const conE=new Set(aw.filter(r=>(r.engagement||0)>0).map(r=>r.campaign_name));
+  const f=sumRows(aw.filter(r=>conF.has(r.campaign_name))), e=sumRows(aw.filter(r=>conE.has(r.campaign_name)));
+  t.followers=f.followers;t.costPerFollower=f.followers>0?f.spend/f.followers:0;
+  t.engagement=e.engagement;t.costPerEng=e.engagement>0?e.spend/e.engagement:0;
+  return t;
+}
 // filtro respeta cuenta+campaña+rango. En "Todas" incluye solo cuentas de venta.
 function acctOk(r){
   if(account==="Todas")return leadsOnly()?DATA.accounts.includes(r.account):salesAccounts().includes(r.account);
@@ -313,7 +334,7 @@ function weeklyTable(mode){
   for(let i=0;i<8;i++){
     const ini=new Date(lunes);ini.setDate(lunes.getDate()-7*i);
     const fin=new Date(ini);fin.setDate(ini.getDate()+6);
-    const t=sumRows(filt(DATA.campaignRows,ymd(ini),ymd(fin)));
+    const wr=filt(DATA.campaignRows,ymd(ini),ymd(fin));const t=objAjuste(wr,sumRows(wr));
     weeks.push({label:`${fmtD(ini)} – ${fmtD(fin)}`,actual:i===0,t});
   }
   const soloForm=mode==="leads"&&(DATA.funnel||DATA.campaignRows.some(r=>acctOk(r)&&(r.leads||0)>0)&&!DATA.campaignRows.some(r=>acctOk(r)&&(r.messages||0)>0));
@@ -549,8 +570,9 @@ function render(){
   const curName=cap(now.toLocaleString("es-AR",{month:"long"}));
   const prevName=cap(new Date(now.getFullYear(),now.getMonth()-1,1).toLocaleString("es-AR",{month:"long"}));
   const rr=fixedRanges();
-  const curM=sumRows(filt(DATA.campaignRows,rr.find(r=>r.key==="mes").from,rr.find(r=>r.key==="mes").to));
-  const prevM=sumRows(filt(DATA.campaignRows,rr.find(r=>r.key==="mespasado").from,rr.find(r=>r.key==="mespasado").to));
+  const curMr=filt(DATA.campaignRows,rr.find(r=>r.key==="mes").from,rr.find(r=>r.key==="mes").to);
+  const prevMr=filt(DATA.campaignRows,rr.find(r=>r.key==="mespasado").from,rr.find(r=>r.key==="mespasado").to);
+  const curM=objAjuste(curMr,sumRows(curMr)), prevM=objAjuste(prevMr,sumRows(prevMr));
 
   // ===== KPIs, tabla, gráficos, creatives, demo según MODO =====
   let kpis, campHead, campBody, campFoot, chartsHTML, momGroups, creHead, creBody, demoMetric, demoTitle, adsetHTML="", objHTML="", objCreHTML="", campSub="";
@@ -572,6 +594,7 @@ function render(){
         tot.spendForm=sL;tot.spendMsg=sM;tot.costPerLead=tot.leads>0?sL/tot.leads:0;tot.costPerMsg=tot.messages>0?sM/tot.messages:0;};
       partir(cRows,t);partir(prevRows,tPrev);
     }
+    if(mode==="leads"){objAjuste(cRows,t);objAjuste(prevRows,tPrev);}
     // Si los mensajes son lo mismo que los leads (ej. Somos Feed: el lead ES la conversación de WhatsApp), no se repiten.
     const msgIgualLeads=hasForm&&hasMsg&&cRows.every(r=>(r.leads||0)===(r.messages||0));
     // Seguidores e interacciones (cuentas con objetivos, ej. Somos Feed).
@@ -584,7 +607,7 @@ function render(){
       {l:"Costo por mensaje",v:money(t.costPerMsg),c:t.costPerMsg,p:tPrev.costPerMsg,dir:-1}]:[]),
       ...(DATA.campaignRows.some(r=>acctOk(r)&&r.quotes!=null)?[{l:"Request quote",v:num(t.quotes),c:t.quotes,p:tPrev.quotes,dir:1},
       {l:"Costo por quote",v:t.quotes>0?money(t.costPerQuote):"—",c:t.costPerQuote,p:tPrev.costPerQuote,dir:-1}]:[]),
-      ...(conSeg?(()=>{const a=sumRows(cRows),b=sumRows(prevRows);return[
+      ...(conSeg?(()=>{const a=t,b=tPrev;return[
       {l:"Seguidores",v:num(a.followers),c:a.followers,p:b.followers,dir:1},
       {l:"Costo por seguidor",v:a.followers>0?money(a.costPerFollower):"—",c:a.costPerFollower,p:b.costPerFollower,dir:-1},
       {l:"Interacciones",v:num(a.engagement),c:a.engagement,p:b.engagement,dir:1},
