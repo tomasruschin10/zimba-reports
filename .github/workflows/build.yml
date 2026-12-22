@@ -8,6 +8,11 @@ on:
     - cron: "40 18 * * *"
     - cron: "40 22 * * *"
   workflow_dispatch:
+    inputs:
+      sin_slack:
+        description: "Solo actualizar los números (sin agente ni resumen en Slack)"
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-reportes
@@ -58,7 +63,7 @@ jobs:
           DEBUG_ACTIONS: "570206403735750"
         run: AGENTE_DIR="$HOME/.zimba-agente/reportes" npm run build
       - name: Agente analista (lee los reportes, propone, publica panel.html y avisa en Slack)
-        if: github.event_name != 'schedule' || github.event.schedule == '40 10 * * *'
+        if: (github.event_name == 'workflow_dispatch' && !inputs.sin_slack) || github.event.schedule == '40 10 * * *'
         continue-on-error: true   # si falla, el reporte de los clientes se publica igual
         env:
           TZ: America/Argentina/Buenos_Aires

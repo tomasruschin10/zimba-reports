@@ -611,9 +611,24 @@
         "ventas": 20,
         "totalContactos": 3101,
         "totalVentas": 118
+      },
+      {
+        "semana": "2026-12-14",
+        "google": {
+          "leads": 483,
+          "ventas": 17
+        },
+        "meta": {
+          "leads": 581,
+          "ventas": 3
+        },
+        "leadsCliente": 1064,
+        "ventas": 20,
+        "totalContactos": 3686,
+        "totalVentas": 204
       }
     ],
-    "semanalNota": "Leads y ventas según UnoMotos: contactos que llegaron a su sistema (WhatsApp) desde Google Ads y Meta Ads, y las reservas de esos contactos, tomados de su panel. El costo por lead y por venta se calcula con esos números. “Leads según plataformas” es lo que reportan Google y Meta: Google incluye formularios de crédito y por eso da más."
+    "semanalNota": "Leads y ventas según UnoMotos: contactos que llegaron a su sistema (WhatsApp) desde Google Ads y Meta Ads, y las reservas de esos contactos, tomados de su panel. El costo por lead y por venta se calcula con esos números. “Leads según plataformas” es lo que reportan Google y Meta: Google incluye formularios de crédito y por eso da más. Desde la semana del 14/12 el panel de UnoMotos cuenta los contactos por fuente con otro criterio (solo atribución confirmada), por eso Google y Meta dan menos que en las semanas anteriores: no es una caída de las campañas."
   },
   {
     "slug": "anakata",
