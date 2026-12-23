@@ -113,7 +113,7 @@ async function gasto(cliente) {
     impressions: r.impressions || 0, clicks: r.clicks || 0, platform_leads: Math.round(r.leads ?? r.purchases ?? 0) }));
   const post = async (path, body) => {
     const res = await fetch(`${ZAMBI}${path}`, { method: "POST", headers: { authorization: `Bearer ${process.env.ZAMBI_SYNC_TOKEN}`, "content-type": "application/json" }, body: JSON.stringify(body) });
-    if (!res.ok) throw new Error(`Zambi ${path} respondió ${res.status}`);
+    if (!res.ok) throw new Error(`Zambi ${path} respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
   };
   for (let i = 0; i < ads.length; i += 90) await post("/api/ads", { ads: ads.slice(i, i + 90) });
   for (let i = 0; i < spend.length; i += 90) await post("/api/spend", { spend: spend.slice(i, i + 90) });
