@@ -100,7 +100,7 @@ async function gasto(cliente) {
     campaign_name: r.campaign_name, ad_name: r.campaign_name, format: "Campaña" }])).values()];
   const spend = filas.map((r) => ({ client_id: cliente.zambi.clientId, ad_id: id(r), date: r.date,
     spend: Math.round((r.cur !== "USD" ? r.spend / rate : r.spend) * 100) / 100,
-    impressions: r.impressions || 0, clicks: r.clicks || 0 }));
+    impressions: r.impressions || 0, clicks: r.clicks || 0, platform_leads: Math.round(r.leads ?? r.purchases ?? 0) }));
   const post = async (path, body) => {
     const res = await fetch(`${ZAMBI}${path}`, { method: "POST", headers: { authorization: `Bearer ${process.env.ZAMBI_SYNC_TOKEN}`, "content-type": "application/json" }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(`Zambi ${path} respondió ${res.status}`);
