@@ -60,15 +60,25 @@ async function sincronizar(cliente) {
     const ts = primero(r, f);
     const ch = canal(r, cfg), pago = ["meta", "google", "tiktok", "bing", "chatgpt"].includes(ch);
     const camp = primero(r, "campaign_name", "utm_campaign");
+    // Columnas que pidió Zimba (si no vienen, se ignoran)
+    const fecha = (v) => { if (v == null || v === "") return null; const d = new Date(isNaN(v) ? v : Number(v) * 1000); return isNaN(d) ? null : d.toISOString().replace("T", " ").slice(0, 19); };
+    const nom = primero(r, "nombre", "name", "full_name", "nombre_completo", "contact_name", "person_name")
+      || [primero(r, "first_name", "nombre_pila"), primero(r, "last_name", "apellido")].filter(Boolean).join(" ") || null;
+    const it = txt(primero(r, "interes_terres", "interes_verdadero")).toLowerCase();
+    const interes = /^(true|verdadero|si|sí|1)$/.test(it) ? true : /^(false|falso|no|0)$/.test(it) ? false : null;
+    const valor = Number(primero(r, "valor_trato", "deal_value"));
+    const dates = { scheduled_at: fecha(primero(r, "fecha_reunion")), visited_at: fecha(primero(r, "fecha_tasacion")), sold_at: fecha(primero(r, "fecha_autorizacion")) };
+    const hayFechas = Object.values(dates).some(Boolean);
     return {
+      name: nom, deal_value: valor > 0 ? valor : undefined, dates: hayFechas ? dates : undefined,
       key, status: st, source: ch,
       created_at: ts ? new Date(isNaN(ts) ? ts : Number(ts) * 1000).toISOString().replace("T", " ").slice(0, 19) : null,
       // Google y TikTok: el "anuncio" en Zambi es la campaña (ver gasto()); Meta: el anuncio real.
       ad_id: (ch === "google" || ch === "tiktok") && camp ? `zr:${ch}:${camp}`.slice(0, 200) : primero(r, "ad_id"),
       utm_source: pago ? ch : primero(r, "utm_source"), utm_campaign: primero(r, "utm_campaign", "campaign_name"),
       utm_content: primero(r, "ad_name", "utm_content"), interest: extra || null,
-      qualified: ["calificado", "agendado", "visito", "vendido"].includes(st) ? true : null,
-      lost_reason: st === "perdido" ? "Perdido en el CRM" : undefined,
+      qualified: interes !== null ? interes : ["calificado", "agendado", "visito", "vendido"].includes(st) ? true : null,
+      lost_reason: st === "perdido" ? (txt(primero(r, "motivo_perdida", "lost_reason")) || "Perdido en el CRM") : undefined,
     };
   });
   let tot = { creados: 0, actualizados: 0 };
