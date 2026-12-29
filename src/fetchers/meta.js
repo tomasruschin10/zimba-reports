@@ -155,7 +155,13 @@ function objDe(r, adAccountId) {
   const deCampo = Array.isArray(igf) ? igf.reduce((t, a) => t + (Number(a.value) || 0), 0) : Number(igf) || 0;
   const deActions = Array.isArray(r.actions) ? Math.max(0, ...r.actions.filter((a) => /follow/i.test(a.action_type) && !/unfollow/i.test(a.action_type)).map((a) => Number(a.value) || 0)) : 0;
   const seg = Math.max(deCampo, deActions);
-  return { objective: r.objective || "", engagement: pickAction(r.actions, "post_engagement"), followers: seg };
+  // Detalle por tipo de resultado (Somos Feed): leads de formulario, conversaciones y visitas al perfil.
+  const formLeads = pickLeads(r.actions, [["onsite_conversion.lead_grouped", "lead", "leadgen.other"]]);
+  const convs = pickAction(r.actions, "onsite_conversion.messaging_conversation_started_7d");
+  const res = Array.isArray(r.results) ? r.results : [];
+  const deRes = res.filter((x) => /profile_visit/i.test(x.indicator || "")).reduce((t, x) => t + (Number((x.values || [])[0]?.value) || 0), 0);
+  const deAct = Array.isArray(r.actions) ? Math.max(0, ...r.actions.filter((a) => /profile_visit/i.test(a.action_type)).map((a) => Number(a.value) || 0)) : 0;
+  return { objective: r.objective || "", engagement: pickAction(r.actions, "post_engagement"), followers: seg, formLeads, convs, profileVisits: Math.max(deRes, deAct) };
 }
 // Alcance por ventana fija (alcance no se puede sumar por día): una consulta por ventana,
 // a nivel campaña y anuncio. windows = [{key, since, until}].
@@ -291,6 +297,10 @@ async function insights(params, ctx) {
 async function insightsConSeguidores(params, ctx) {
   try { return await insights(params, ctx); }
   catch (e) {
+    if (params.fields.includes(",results")) {
+      console.error("  ⚠ Meta no aceptó results, sigo sin visitas al perfil:", e.message);
+      return insightsConSeguidores({ ...params, fields: params.fields.replace(",results", "") }, ctx);
+    }
     if (!params.fields.includes(",instagram_profile_follow")) throw e;
     console.error("  ⚠ Meta no aceptó instagram_profile_follow, sigo sin seguidores:", e.message);
     return insights({ ...params, fields: params.fields.replace(",instagram_profile_follow", "") }, ctx);
@@ -303,7 +313,7 @@ export async function fetchMetaCampaignDaily({ adAccountId, leadTypes }, since, 
     level: "campaign",
     time_increment: "1",
     time_range: JSON.stringify({ since, until }),
-    fields: "campaign_name,spend,impressions,clicks,inline_link_clicks,actions,action_values" + (conObj(adAccountId) ? ",objective,instagram_profile_follow" : ""),
+    fields: "campaign_name,spend,impressions,clicks,inline_link_clicks,actions,action_values" + (conObj(adAccountId) ? ",objective,instagram_profile_follow,results" : ""),
     limit: "500",
   }, { token, version, adAccountId });
   if (process.env.DEBUG_ACTIONS && String(adAccountId).includes(process.env.DEBUG_ACTIONS)) {
@@ -325,7 +335,7 @@ export async function fetchMetaAdDaily({ adAccountId, leadTypes }, since, until)
     level: "ad",
     time_increment: "1",
     time_range: JSON.stringify({ since, until }),
-    fields: "ad_name,adset_name,campaign_name,spend,impressions,clicks,inline_link_clicks,actions,action_values" + (conObj(adAccountId) ? ",objective,instagram_profile_follow" : ""),
+    fields: "ad_name,adset_name,campaign_name,spend,impressions,clicks,inline_link_clicks,actions,action_values" + (conObj(adAccountId) ? ",objective,instagram_profile_follow,results" : ""),
     limit: "500",
   }, { token, version, adAccountId });
   return rows.map((r) => ({

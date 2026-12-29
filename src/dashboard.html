@@ -507,6 +507,34 @@ function render(){
   const R=currentRange();
   const cRows=filt(DATA.campaignRows,R.from,R.to);
   const aRows=filt(DATA.adRows,R.from,R.to);
+  // Detalle de campañas puntuales (clients.json → campanasDetalle) y comparación por línea de producto (lineas).
+  const detalleHTML=(()=>{
+    const cfgs=DATA.campanasDetalle||[];const lin=DATA.lineas||[];if(!cfgs.length&&!lin.length)return"";
+    const agg=(rows)=>rows.reduce((a,r)=>{a.spend+=toView(r.spend,r.cur);a.impressions+=r.impressions||0;a.clicks+=(r.linkClicks??r.clicks??0);a.formLeads+=r.formLeads||0;a.convs+=r.convs||0;a.profileVisits+=r.profileVisits||0;a.followers+=r.followers||0;return a;},{spend:0,impressions:0,clicks:0,formLeads:0,convs:0,profileVisits:0,followers:0});
+    const div=(a,b)=>b>0?money(a/b):"—";
+    const M={spend:["Inversión",a=>money(a.spend)],formLeads:["Leads",a=>num(a.formLeads)],cpFormLead:["Costo por lead",a=>div(a.spend,a.formLeads)],ctr:["CTR",a=>a.impressions>0?dec(a.clicks/a.impressions*100,2)+"%":"—"],
+      profileVisits:["Visitas al perfil",a=>num(a.profileVisits)],cpVisit:["Costo por visita",a=>div(a.spend,a.profileVisits)],followers:["Seguidores nuevos",a=>num(a.followers)],
+      convs:["Conversaciones",a=>num(a.convs)],cpConv:["Costo por conversación",a=>div(a.spend,a.convs)]};
+    const cards=cfgs.map(cf=>{const rows=cRows.filter(r=>(r.campaign_name||"").toLowerCase().includes(cf.match.toLowerCase()));if(!rows.length)return"";const a=agg(rows);
+      return `<p style="margin:18px 0 8px;font-weight:600">${cf.titulo}${cf.nota?` <span style="font-weight:400;color:var(--faint);font-size:12px">· ${cf.nota}</span>`:""}</p>
+      <div class="sx-kpis">${cf.metricas.map(k=>`<div class="sx-kpi"><div class="l">${M[k][0]}</div><div class="v">${M[k][1](a)}</div></div>`).join("")}</div>`;}).join("");
+    let lineasHTML="";
+    if(lin.length){
+      const adsL=aRows.filter(r=>(r.formLeads||0)+(r.convs||0)>0||lin.some(l=>new RegExp(l.match,"i").test(r.ad_name||"")));
+      const deLinea=(r)=>{const l=lin.find(l=>new RegExp(l.match,"i").test(r.ad_name||""));return l?l.nombre:"Otros";};
+      const grupos=[...lin.map(l=>l.nombre),"Otros"].map(n=>{const rows=adsL.filter(r=>deLinea(r)===n);return{n,a:agg(rows)};}).filter(g=>g.a.formLeads+g.a.convs>0||g.a.spend>0&&g.n!=="Otros");
+      const porAd=new Map();for(const r of adsL){const k=r.ad_name+"|"+r.campaign_name;const o=porAd.get(k)||{ad:r.ad_name,camp:r.campaign_name,rows:[]};o.rows.push(r);porAd.set(k,o);}
+      const ads=[...porAd.values()].map(o=>({...o,a:agg(o.rows),lin:deLinea(o.rows[0])})).filter(o=>o.a.formLeads+o.a.convs>0).sort((x,y)=>(y.a.formLeads+y.a.convs)-(x.a.formLeads+x.a.convs));
+      const fila=(nom,a,extra="")=>`<tr><td>${nom}</td>${extra}<td>${money(a.spend)}</td><td>${num(a.formLeads)}</td><td>${num(a.convs)}</td><td><b>${num(a.formLeads+a.convs)}</b></td><td>${div(a.spend,a.formLeads+a.convs)}</td></tr>`;
+      lineasHTML=`<p class="eyebrow">Por línea <span style="font-weight:400;color:var(--faint);font-size:12px">· leads de formulario y conversaciones de WhatsApp, según el nombre del anuncio</span></p>
+      <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Línea</th><th>Inversión</th><th>Leads formulario</th><th>Conversaciones</th><th>Total</th><th>Costo por contacto</th></tr></thead>
+      <tbody>${grupos.map(g=>fila(g.n,g.a)).join("")||'<tr><td colspan="6" style="color:var(--muted)">Sin datos en el período.</td></tr>'}</tbody></table></div>
+      ${ads.length?`<p class="eyebrow">Por anuncio <span style="font-weight:400;color:var(--faint);font-size:12px">· los que trajeron leads o conversaciones</span></p>
+      <div class="tblcard scroll"><table><thead><tr><th style="text-align:left">Anuncio</th><th style="text-align:left">Línea</th><th>Inversión</th><th>Leads formulario</th><th>Conversaciones</th><th>Total</th><th>Costo por contacto</th></tr></thead>
+      <tbody>${ads.map(o=>fila(`${o.ad}<div style="font-size:11px;color:var(--faint)">${o.camp}</div>`,o.a,`<td style="text-align:left">${o.lin}</td>`)).join("")}</tbody></table></div>`:""}`;
+    }
+    return (cards?`<p class="eyebrow">Campañas nuevas</p>${cards}`:"")+lineasHTML;
+  })();
   const t=sumRows(cRows);
   const prevRows=compare==="none"?[]:filt(DATA.campaignRows,R.pf,R.pt);
   const tPrev=sumRows(prevRows);
@@ -904,6 +932,8 @@ function render(){
       <tbody>${campBody||`<tr><td colspan="${colspan}" style="color:var(--muted)">Sin campañas.</td></tr>`}</tbody>
       <tfoot><tr>${campFoot}</tr></tfoot>
     </table></div>
+
+    ${isGoogle?"":detalleHTML}
 
     ${objHTML}
 

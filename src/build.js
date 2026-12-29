@@ -334,6 +334,8 @@ async function buildClient(client) {
     leadShort: client.leadShort || "",
     msgLabel: client.msgLabel || "",
     funnel: !!client.funnel,
+    campanasDetalle: Array.isArray(client.campanasDetalle) ? client.campanasDetalle : [],
+    lineas: Array.isArray(client.lineas) ? client.lineas : [],
     reachWin,
     googleConvActions,
     semanalNota: client.semanalNota || "",

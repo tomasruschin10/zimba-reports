@@ -720,6 +720,11 @@
             "leadTypes": [
               [
                 "onsite_conversion.messaging_conversation_started_7d"
+              ],
+              [
+                "onsite_conversion.lead_grouped",
+                "lead",
+                "leadgen.other"
               ]
             ],
             "objetivos": true,
@@ -734,8 +739,55 @@
         "mode": "sales"
       }
     },
-    "leadLabel": "Conversaciones WhatsApp",
-    "leadShort": "Conversación",
-    "funnel": true
+    "leadLabel": "Contactos (WhatsApp + formulario)",
+    "leadShort": "Contacto",
+    "funnel": true,
+    "campanasDetalle": [
+      {
+        "match": "Leads Formulario",
+        "titulo": "Leads por formulario",
+        "metricas": [
+          "spend",
+          "formLeads",
+          "cpFormLead",
+          "ctr"
+        ]
+      },
+      {
+        "match": "Seguidores IG",
+        "titulo": "Seguidores de Instagram",
+        "metricas": [
+          "spend",
+          "profileVisits",
+          "cpVisit",
+          "followers"
+        ]
+      },
+      {
+        "match": "Mensajes WhatsApp",
+        "titulo": "Mensajes de WhatsApp",
+        "nota": "Pausada: la reemplazó la de formulario",
+        "metricas": [
+          "spend",
+          "convs",
+          "cpConv",
+          "ctr"
+        ]
+      }
+    ],
+    "lineas": [
+      {
+        "nombre": "Kitchen",
+        "match": "kitchen"
+      },
+      {
+        "nombre": "Pick Up",
+        "match": "pick ?up"
+      },
+      {
+        "nombre": "Vending",
+        "match": "vending"
+      }
+    ]
   }
 ]
