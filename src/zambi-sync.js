@@ -92,6 +92,18 @@ async function sincronizar(cliente) {
     tot.creados += d.creados || 0; tot.actualizados += d.actualizados || 0;
   }
   console.log(`  ✓ ${cliente.slug} → Zambi: ${tot.creados} nuevos, ${tot.actualizados} actualizados`);
+  // Duplicados del 29/12: la clave vieja incluía las columnas nuevas del CRM. Se cuentan (o borran con ZAMBI_PURGE=1).
+  const malas = rows.map((r) => idCol ? null : createHash("sha1").update(cols.map((c) => txt(r[c])).filter((_, i) => !/deal|tiene_/.test(cols[i])).join("|")).digest("hex").slice(0, 24))
+    .filter((k, i) => k && k !== contactos[i]?.key);
+  if (malas.length) {
+    const purge = process.env.ZAMBI_PURGE === "1";
+    const res = await fetch(`${ZAMBI}/api/contacts/purge`, {
+      method: "POST", headers: { authorization: `Bearer ${process.env.ZAMBI_SYNC_TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify({ client_id: cliente.zambi.clientId, keys: malas, dry: !purge }),
+    });
+    const d = await res.json().catch(() => ({}));
+    console.log(`  duplicados por clave vieja: ${d.encontrados ?? "?"} encontrados, ${d.borrados ?? 0} borrados${res.ok ? "" : " (error " + res.status + ": " + (d.error || "") + ")"}`);
+  }
 }
 
 // Gasto de Google y TikTok (Zambi lee Meta por su cuenta): sale del reporte del día que arma build.js.

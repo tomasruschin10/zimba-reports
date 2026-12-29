@@ -1,6 +1,11 @@
 name: Zambi · cargar leads (solo esto, sin Slack)
 on:
   workflow_dispatch:
+    inputs:
+      purge:
+        description: "1 = borrar duplicados por clave vieja (si no, solo cuenta)"
+        required: false
+        default: "0"
 
 jobs:
   sync:
@@ -17,4 +22,5 @@ jobs:
           GOOGLE_ADS_CLIENT_SECRET: ${{ secrets.GOOGLE_ADS_CLIENT_SECRET }}
           GA4_REFRESH_TOKEN: ${{ secrets.GA4_REFRESH_TOKEN }}
           ZAMBI_SYNC_TOKEN: ${{ secrets.ZAMBI_SYNC_TOKEN }}
+          ZAMBI_PURGE: ${{ inputs.purge }}
         run: node src/zambi-sync.js
