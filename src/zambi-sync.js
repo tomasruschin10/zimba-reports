@@ -53,7 +53,7 @@ async function sincronizar(cliente) {
   console.log("  etapas (estado | etapa: cantidad): " + Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}: ${n}`).join(" ; "));
   const idCol = ["lead_id", "id", "response_id", "form_response_id", "token", "submission_id"].find((c) => cols.includes(c));
   const contactos = rows.map((r) => {
-    const key = idCol ? txt(r[idCol]) : createHash("sha1").update(cols.map((c) => txt(r[c])).filter((_, i) => !/deal|tiene_/.test(cols[i])).join("|")).digest("hex").slice(0, 24);
+    const key = idCol ? txt(r[idCol]) : createHash("sha1").update(cols.map((c) => txt(r[c])).filter((_, i) => !/deal|tiene_|interes|lost_reason|^value$|fecha_/.test(cols[i])).join("|")).digest("hex").slice(0, 24);
     const st = etapa(r);
     const extra = [primero(r, "barrio") && `Barrio: ${r.barrio}`, primero(r, "tipo_lead", "lead_type", "tipo") && `Tipo: ${primero(r, "tipo_lead", "lead_type", "tipo")}`,
       primero(r, "form_name", "formulario", "form") && `Form: ${primero(r, "form_name", "formulario", "form")}`, primero(r, "relacion_con_la_propiedad") && `Relación: ${r.relacion_con_la_propiedad}`, primero(r, "deal_etapa") && `Etapa CRM: ${r.deal_etapa}`].filter(Boolean).join(" · ");
@@ -66,7 +66,7 @@ async function sincronizar(cliente) {
       || [primero(r, "first_name", "nombre_pila"), primero(r, "last_name", "apellido")].filter(Boolean).join(" ") || null;
     const it = txt(primero(r, "interes_terres", "interes_verdadero")).toLowerCase();
     const interes = /^(true|verdadero|si|sí|1)$/.test(it) ? true : /^(false|falso|no|0)$/.test(it) ? false : null;
-    const valor = Number(primero(r, "valor_trato", "deal_value"));
+    const valor = Number(primero(r, "valor_trato", "deal_value", "value"));
     const dates = { scheduled_at: fecha(primero(r, "fecha_reunion")), visited_at: fecha(primero(r, "fecha_tasacion")), sold_at: fecha(primero(r, "fecha_autorizacion")) };
     const hayFechas = Object.values(dates).some(Boolean);
     return {
