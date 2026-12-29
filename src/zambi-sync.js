@@ -81,6 +81,10 @@ async function sincronizar(cliente) {
       lost_reason: st === "perdido" ? (txt(primero(r, "motivo_perdida", "lost_reason")) || "Perdido en el CRM") : undefined,
     };
   });
+  // Leads de prueba (utm_source prueba-*): no se cargan y se borran de Zambi si ya estaban.
+  const esPrueba = rows.map((r) => /^prueba/i.test(txt(primero(r, "utm_source"))));
+  const pruebas = contactos.filter((c, i) => esPrueba[i]).map((c) => c.key);
+  for (let i = contactos.length - 1; i >= 0; i--) if (esPrueba[i]) { contactos.splice(i, 1); rows.splice(i, 1); }
   let tot = { creados: 0, actualizados: 0 };
   for (let i = 0; i < contactos.length; i += 400) {
     const res = await fetch(`${ZAMBI}/api/contacts/bulk`, {
@@ -95,6 +99,7 @@ async function sincronizar(cliente) {
   // Duplicados del 29/12: la clave vieja incluía las columnas nuevas del CRM. Se cuentan (o borran con ZAMBI_PURGE=1).
   const malas = rows.map((r) => idCol ? null : createHash("sha1").update(cols.map((c) => txt(r[c])).filter((_, i) => !/deal|tiene_/.test(cols[i])).join("|")).digest("hex").slice(0, 24))
     .filter((k, i) => k && k !== contactos[i]?.key);
+  malas.push(...pruebas);
   if (malas.length) {
     const purge = process.env.ZAMBI_PURGE === "1";
     const res = await fetch(`${ZAMBI}/api/contacts/purge`, {
