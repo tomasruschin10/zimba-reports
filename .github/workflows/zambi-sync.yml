@@ -1,5 +1,7 @@
 name: Zambi · cargar leads (solo esto, sin Slack)
 on:
+  schedule:
+    - cron: "47 10 * * *"   # todos los días 7:47 (Argentina)
   workflow_dispatch:
     inputs:
       purge:
