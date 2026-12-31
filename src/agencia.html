@@ -82,7 +82,9 @@
 const money=(n)=>"$"+(Math.round(n)||0).toLocaleString("es-AR");
 const dec=(n,d=1)=>(n||0).toFixed(d);
 const num=(n)=>(Math.round(n)||0).toLocaleString("es-AR");
-const ymd=(d)=>d.toISOString().slice(0,10);
+const ymd=(d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+// "Hoy" según la hora de Argentina (la de las cuentas), esté donde esté quien mira.
+const hoyAR=()=>new Date(new Date().toLocaleString("en-US",{timeZone:"America/Argentina/Buenos_Aires"}));
 const roasCls=(r)=>r>=3?"roasG":r>=1.5?"roasM":"roasB";
 
 let DATA=null, view="mes";
@@ -126,7 +128,7 @@ async function tryLogin(){
 }
 document.addEventListener("keydown",(e)=>{if(e.key==="Enter"&&document.getElementById("pw"))tryLogin();});
 
-function fixedRanges(today=new Date()){
+function fixedRanges(today=hoyAR()){
   const y=today.getFullYear(),m=today.getMonth();
   const d=(n)=>{const x=new Date(today);x.setDate(x.getDate()-n);return ymd(x);};
   const monthStart=new Date(y,m,1),dom=today.getDate();
@@ -151,7 +153,7 @@ function totalSpend(daily,from,to){let s=0;for(const r of daily){if(inRange(r.da
 
 // Proyección del mes en curso: factura hasta hoy y proyecta a fin de mes.
 function proyeccion(daily,objetivo){
-  const now=new Date(),y=now.getFullYear(),m=now.getMonth();
+  const now=hoyAR(),y=now.getFullYear(),m=now.getMonth();
   const from=ymd(new Date(y,m,1)),to=ymd(now);
   let fact=0;for(const r of daily){if(inRange(r.date,from,to))fact+=r.revenue;}
   const diaHoy=now.getDate(),diasMes=new Date(y,m+1,0).getDate();

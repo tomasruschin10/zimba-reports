@@ -152,7 +152,9 @@ const dec=(n,d=2)=>(n||0).toFixed(d);
 const num=(n)=>(Math.round(n)||0).toLocaleString("es-AR");
 const roasCls=(r)=>r>=3?"good":r>=1.5?"mid":"low";
 const cap=(s)=>s.charAt(0).toUpperCase()+s.slice(1);
-const ymd=(d)=>d.toISOString().slice(0,10);
+const ymd=(d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+// "Hoy" según la hora de Argentina (la de las cuentas), esté donde esté quien mira.
+const hoyAR=()=>new Date(new Date().toLocaleString("en-US",{timeZone:"America/Argentina/Buenos_Aires"}));
 
 const slug=location.pathname.split("/").pop().replace(".html","")||"index";
 
@@ -261,7 +263,7 @@ function estadoPill(st){if(!st)return '<span style="color:var(--faint)">—</spa
 function filt(rows,from,to){return rows.filter(r=>acctOk(r)&&brandOk(r)&&activeOk(r)&&(campaign==="Todas"||r.campaign_name===campaign)&&inRange(r.date,from,to));}
 function filtAcct(rows,from,to){return (rows||[]).filter(r=>acctOk(r)&&inRange(r.date,from,to));}
 
-function fixedRanges(today=new Date()){
+function fixedRanges(today=hoyAR()){
   const y=today.getFullYear(),m=today.getMonth();
   const d=(n)=>{const x=new Date(today);x.setDate(x.getDate()-n);return ymd(x);};
   const monthStart=new Date(y,m,1),dom=today.getDate();
@@ -292,7 +294,7 @@ function currentRange(){
   if(view!=="custom"){
     R={...fixedRanges().find(r=>r.key===view)};
   }else{
-    const hoy=ymd(new Date());
+    const hoy=ymd(hoyAR());
     const from=customFrom||hoy, to=customTo||hoy;
     const d1=new Date(from+"T00:00:00Z"), d2=new Date(to+"T00:00:00Z");
     const dias=Math.max(Math.round((d2-d1)/86400000)+1,1);
@@ -327,7 +329,7 @@ function kpi(label, cls, val, delta) {
 // Semana a semana: últimas 8 semanas lunes→domingo (la actual, parcial, marcada).
 // Respeta cuenta y campaña elegidas; no depende del período de arriba.
 function weeklyTable(mode){
-  const hoy=new Date();const dow=(hoy.getDay()+6)%7; // 0 = lunes
+  const hoy=hoyAR();const dow=(hoy.getDay()+6)%7; // 0 = lunes
   const lunes=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-dow,12); // mediodía: evita saltos de día por zona horaria
   const fmtD=(d)=>d.toLocaleDateString("es-AR",{day:"numeric",month:"short"}).replace(".","");
   const weeks=[];
@@ -550,7 +552,7 @@ function render(){
     if(k==="Pinterest")return "Pinterest ads";
     return "Meta ads - "+k;
   };
-  const hoyStr=ymd(new Date());
+  const hoyStr=ymd(hoyAR());
   const acctBar=DATA.accounts.length>1?`<div class="bar"><span class="lbl">Cuenta</span>`+
     [{k:"Todas"},...DATA.accounts.map(a=>({k:a}))].map(o=>`<span class="pill ${account===o.k?"on":""}" onclick="setAccount('${o.k}')">${platLabel(o.k)}</span>`).join("")+`</div>`:"";
   const allCampNames=[...new Set(DATA.campaignRows.filter(r=>acctOk(r)&&brandOk(r)).map(r=>r.campaign_name))].sort();
@@ -1035,7 +1037,7 @@ function renombrarLeads(lbl,mlbl){
 function semanalOn(){return !!DATA.semanal&&account==="Todas";}
 function semanalHTML(){
   if(!semanalOn())return "";
-  const hoy=new Date();const dow=(hoy.getDay()+6)%7;
+  const hoy=hoyAR();const dow=(hoy.getDay()+6)%7;
   const lunes=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-dow,12);
   const fmtD=(d)=>d.toLocaleDateString("es-AR",{day:"numeric",month:"short"}).replace(".","");
   const W=[];for(let i=1;i<=6;i++){const a=new Date(lunes);a.setDate(lunes.getDate()-7*i);const b=new Date(a);b.setDate(a.getDate()+6);W.push({from:ymd(a),to:ymd(b),label:`${fmtD(a)} – ${fmtD(b)}`});}
@@ -1167,7 +1169,7 @@ function setBrand(k){brandMode=k;campaign="Todas";render();}
 function setMonth(k){
   if(!k)return;
   const [yy,mm]=k.split("-").map(Number);
-  const last=new Date(Date.UTC(yy,mm,0)).toISOString().slice(0,10);const hoy=ymd(new Date());
+  const last=new Date(Date.UTC(yy,mm,0)).toISOString().slice(0,10);const hoy=ymd(hoyAR());
   customFrom=k+"-01";customTo=last<hoy?last:hoy;view="custom";render();
 }
 function sortByCamp(col){sortCamp.dir=sortCamp.col===col?-sortCamp.dir:-1;sortCamp.col=col;render();}
